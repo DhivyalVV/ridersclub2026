@@ -143,7 +143,7 @@ function getStoredUser(): AuthenticatedUserAccount | null {
 }
 
 export function RidesRemoteApp(): React.JSX.Element {
-  const [statusFilter, setStatusFilter] = React.useState<'ALL' | RideStatus>('ALL');
+  const [statusFilter, setStatusFilter] = React.useState<'ALL' | RideStatus.UPCOMING>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [rides, setRides] = React.useState<RideItem[]>(INITIAL_RIDES);
   const [statusBanner, setStatusBanner] = React.useState<string | null>(null);
@@ -740,9 +740,7 @@ export function RidesRemoteApp(): React.JSX.Element {
       {/* Filter & Search Bar */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            ['ALL', RideStatus.UPCOMING, RideStatus.COMPLETED, RideStatus.CANCELLED] as const
-          ).map((status) => (
+          {(['ALL', RideStatus.UPCOMING] as const).map((status) => (
             <Button
               key={status}
               size="sm"

@@ -4,6 +4,7 @@ import {
   Injectable,
   MessageEvent,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Observable, Subject, filter, map } from 'rxjs';
 import {
@@ -11,12 +12,14 @@ import {
   CommunityMembershipStatus,
   CommunityVisibility,
   DirectMessagePrivacy,
+  NotificationType,
   UserRole,
   type CommunityChatMessageItem,
   type CommunityDetailResponse,
   type CommunityItem,
   type CommunityMemberItem,
 } from '@ridersclub/types';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { CreateCommunityDto, CreateCommunityMessageDto } from './dto/community.dto';
@@ -37,6 +40,7 @@ export class CommunitiesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly profilesService: ProfilesService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   subscribeToStream(viewerId?: string): Observable<MessageEvent> {
@@ -296,6 +300,38 @@ export class CommunitiesService {
       },
     });
 
+    if (membership.status === CommunityMembershipStatus.APPROVED) {
+      await this.notificationsService?.createNotification({
+        userId,
+        type: NotificationType.COMMUNITY_ADDED,
+        title: 'Added to community',
+        body: `You have joined ${community.name}.`,
+        linkPath: '/communities',
+        referenceId: community.id,
+      });
+    } else if (
+      membership.status === CommunityMembershipStatus.PENDING &&
+      community.founderId &&
+      community.founderId !== userId
+    ) {
+      const requester = this.prisma.user?.findUnique
+        ? await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: { profile: { select: { displayName: true } } },
+          })
+        : null;
+      const requesterName = requester?.profile?.displayName?.trim() || 'A rider';
+
+      await this.notificationsService?.createNotification({
+        userId: community.founderId,
+        type: NotificationType.COMMUNITY_JOIN_REQUEST,
+        title: 'Community access requested',
+        body: `${requesterName} requested to join ${community.name}.`,
+        linkPath: '/communities',
+        referenceId: community.id,
+      });
+    }
+
     return {
       communityId,
       status: membership.status as CommunityMembershipStatus,
@@ -419,6 +455,15 @@ export class CommunitiesService {
       },
     });
 
+    await this.notificationsService?.createNotification({
+      userId: targetUserId,
+      type: NotificationType.COMMUNITY_ADDED,
+      title: 'Added to community',
+      body: `You were added to ${community.name}.`,
+      linkPath: '/communities',
+      referenceId: community.id,
+    });
+
     return {
       id: updated.id,
       communityId: updated.communityId,
@@ -428,6 +473,76 @@ export class CommunitiesService {
       joinedAt: updated.createdAt.toISOString(),
       user: this.profilesService.mapUserWithProfileToPublicSummary(updated.user),
     };
+  }
+
+  /**
+   * Remove a member from a public or private community.
+   * - Platform ADMINs and the community owner (founder) can remove members.
+   * - The community owner (founder) cannot be removed.
+   */
+  async removeMember(
+    communityId: string,
+    targetUserId: string,
+    actor: { sub: string; role: UserRole },
+  ): Promise<{ communityId: string; userId: string; removed: boolean }> {
+    const community = await this.prisma.community.findUnique({
+      where: { id: communityId },
+    });
+
+    if (!community) {
+      throw new NotFoundException('Community not found.');
+    }
+
+    const actorMembership = await this.prisma.communityMember.findUnique({
+      where: {
+        communityId_userId: {
+          communityId,
+          userId: actor.sub,
+        },
+      },
+    });
+
+    const isAdmin = actor.role === UserRole.ADMIN;
+    const isOwner =
+      community.founderId === actor.sub ||
+      (actorMembership?.status === CommunityMembershipStatus.APPROVED &&
+        actorMembership.role === CommunityMemberRole.FOUNDER);
+
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException(
+        'Only the community owner or an admin can remove members from this community.',
+      );
+    }
+
+    const targetMembership = await this.prisma.communityMember.findUnique({
+      where: {
+        communityId_userId: {
+          communityId,
+          userId: targetUserId,
+        },
+      },
+    });
+
+    if (!targetMembership) {
+      throw new NotFoundException('User is not a member of this community.');
+    }
+
+    if (
+      targetMembership.role === CommunityMemberRole.FOUNDER ||
+      targetUserId === community.founderId
+    ) {
+      throw new BadRequestException('Cannot remove the community owner.');
+    }
+
+    if (targetUserId === actor.sub) {
+      throw new BadRequestException('Use leave community to remove yourself.');
+    }
+
+    await this.prisma.communityMember.delete({
+      where: { id: targetMembership.id },
+    });
+
+    return { communityId, userId: targetUserId, removed: true };
   }
 
   async listMessages(

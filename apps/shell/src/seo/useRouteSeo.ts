@@ -114,6 +114,14 @@ const ROUTE_SEO_RULES: Array<{
       robots: 'noindex, nofollow',
     },
   },
+  {
+    matches: (p) => p.startsWith('/notifications'),
+    meta: {
+      title: 'Notifications — RidersClub',
+      description: 'Live community and nearby roadside help notifications.',
+      robots: 'noindex, nofollow',
+    },
+  },
 ];
 
 export function resolveRouteSeo(pathname: string): RouteSeoMetadata {

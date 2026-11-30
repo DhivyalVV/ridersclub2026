@@ -75,4 +75,13 @@ describe('RidesRemoteApp federated remote (Phase 8 Group Rides & Capacity)', () 
       screen.getByText(/Hosted new group ride "Yercaud 20-Hairpin Sunday Climb"/i),
     ).toBeTruthy();
   });
+
+  it('renders only All Rides and UPCOMING status filters', () => {
+    render(<RidesRemoteApp />);
+
+    expect(screen.getByRole('button', { name: 'All Rides' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'UPCOMING' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'COMPLETED' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'CANCELLED' })).toBeNull();
+  });
 });

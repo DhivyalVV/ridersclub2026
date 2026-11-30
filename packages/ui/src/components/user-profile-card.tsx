@@ -57,6 +57,7 @@ export interface UserProfileCardProps {
   subtitle?: string;
   compact?: boolean;
   className?: string;
+  actions?: React.ReactNode;
 }
 
 export function UserProfileCard({
@@ -65,6 +66,7 @@ export function UserProfileCard({
   subtitle,
   compact = false,
   className,
+  actions,
 }: UserProfileCardProps): React.JSX.Element {
   return (
     <div
@@ -119,19 +121,23 @@ export function UserProfileCard({
         </div>
       </button>
 
-      <div className="flex items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => openUserProfileModal(user)}
-          aria-label={`Inspect ${user.displayName} profile`}
-          className="hidden sm:inline-flex"
-        >
-          <User className="h-3.5 w-3.5" aria-hidden="true" />
-          Profile
-        </Button>
-        <MessageUserButton user={user} contextLabel={contextLabel} />
-      </div>
+      {actions !== undefined ? (
+        <div className="flex items-center gap-1.5">{actions}</div>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => openUserProfileModal(user)}
+            aria-label={`Inspect ${user.displayName} profile`}
+            className="hidden sm:inline-flex"
+          >
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            Profile
+          </Button>
+          <MessageUserButton user={user} contextLabel={contextLabel} />
+        </div>
+      )}
     </div>
   );
 }

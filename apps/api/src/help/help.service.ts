@@ -3,16 +3,20 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
+  AccountStatus,
   DirectMessagePrivacy,
   HelpCategory,
   HelpRequestStatus,
+  NotificationType,
   UserRole,
   type HelpRequestItem,
   type HelpRequestOfferItem,
 } from '@ridersclub/types';
 import type { JwtAccessPayload } from '../auth/token.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import {
@@ -81,6 +85,7 @@ export class HelpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly profilesService: ProfilesService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listHelpRequests(params: {
@@ -185,7 +190,89 @@ export class HelpService {
       },
     });
 
+    await this.notifySameLocationRiders(created, consentGranted);
+
     return this.mapHelpRequestToDto(created, { viewerId: requesterId });
+  }
+
+  private async notifySameLocationRiders(
+    created: HelpRequestRecordWithRelations,
+    consentGranted: boolean,
+  ): Promise<void> {
+    if (!this.notificationsService || !this.prisma.user?.findMany) {
+      return;
+    }
+
+    const locationTerms = new Set<string>();
+    const requesterCity = created.requester?.profile?.city?.trim();
+    if (requesterCity) {
+      locationTerms.add(requesterCity.toLowerCase());
+    }
+    if (consentGranted && created.locationLabel?.trim()) {
+      locationTerms.add(created.locationLabel.trim().toLowerCase());
+    }
+
+    if (locationTerms.size === 0) {
+      return;
+    }
+
+    const candidates = await this.prisma.user.findMany({
+      where: {
+        id: { not: created.requesterId },
+        accountStatus: AccountStatus.ACTIVE,
+        profile: {
+          city: { not: null },
+        },
+      },
+      select: {
+        id: true,
+        profile: {
+          select: { city: true },
+        },
+      },
+    });
+
+    const matchedUserIds = candidates
+      .filter((candidate) => {
+        const candidateCity = candidate.profile?.city?.trim().toLowerCase();
+        if (!candidateCity) {
+          return false;
+        }
+        for (const term of locationTerms) {
+          if (
+            candidateCity === term ||
+            term.includes(candidateCity) ||
+            candidateCity.includes(term)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      })
+      .map((candidate) => candidate.id);
+
+    if (matchedUserIds.length === 0) {
+      return;
+    }
+
+    const requesterName =
+      created.requester?.profile?.displayName?.trim() || 'A nearby rider';
+    const categoryLabel = created.category.replace(/_/g, ' ').toLowerCase();
+    const locationSuffix =
+      consentGranted && created.locationLabel
+        ? `near ${created.locationLabel}`
+        : 'in your area';
+
+    await this.notificationsService.createNotificationsForUsers(
+      matchedUserIds.map((userId) => ({
+        userId,
+        type: NotificationType.HELP_REQUEST_NEARBY,
+        title: 'Roadside help requested nearby',
+        body: `${requesterName} requested ${categoryLabel} help ${locationSuffix}.`,
+        linkPath: '/help',
+        referenceId: created.id,
+      })),
+    );
   }
 
   async offerAssistance(

@@ -36,6 +36,8 @@ import {
   type DirectConversationItem,
   type DirectMessageItem,
   type DirectMessagingRealtimeEvent,
+  type NotificationItem,
+  type NotificationsRealtimeEvent,
   type PublicUserSummary,
 } from '@ridersclub/types';
 import {
@@ -57,6 +59,7 @@ import {
 } from '@ridersclub/ui';
 import { AdminModerationView } from './admin/AdminModerationView.js';
 import { AuthAndProfileView } from './auth/AuthAndProfileView.js';
+import { NotificationsView } from './notifications/NotificationsView.js';
 import { useRouteSeo } from './seo/useRouteSeo.js';
 
 const FederatedCommunityRemote = React.lazy(() => import('community/App'));
@@ -185,6 +188,8 @@ export function ShellApp({
   const [blockedUserIds, setBlockedUserIds] = React.useState<Set<string>>(new Set());
   const [draftMessage, setDraftMessage] = React.useState('');
   const [showWelcomeInfo, setShowWelcomeInfo] = React.useState(false);
+  const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
+  const [isNotificationsLoading, setIsNotificationsLoading] = React.useState(false);
 
   const activeSelfId = authenticatedUser?.id ?? FALLBACK_GUEST_USER.id;
   const activeSelfDisplayName =
@@ -417,6 +422,102 @@ export function ShellApp({
     };
   }, [accessToken, apiBaseUrl, activeSelfId]);
 
+  // Load persisted notifications and subscribe to live SSE stream when authenticated
+  React.useEffect(() => {
+    if (!accessToken || accessToken.startsWith('local-session-')) {
+      setNotifications([]);
+      return;
+    }
+
+    let cancelled = false;
+    setIsNotificationsLoading(true);
+    void fetch(`${apiBaseUrl}/notifications`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items: NotificationItem[]) => {
+        if (!cancelled && Array.isArray(items)) {
+          setNotifications(items);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setIsNotificationsLoading(false);
+        }
+      });
+
+    if (typeof window.EventSource === 'undefined') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    let source: EventSource | null = null;
+    try {
+      source = new window.EventSource(
+        `${apiBaseUrl}/notifications/stream?token=${encodeURIComponent(accessToken)}`,
+      );
+
+      const handleNotificationSse = (evt: MessageEvent) => {
+        try {
+          const payload = JSON.parse(evt.data as string) as NotificationsRealtimeEvent;
+          if (payload.type === 'notification.created' && payload.notification) {
+            const incoming = payload.notification;
+            setNotifications((prev) => {
+              if (prev.some((item) => item.id === incoming.id)) {
+                return prev;
+              }
+              return [incoming, ...prev];
+            });
+          } else if (payload.type === 'notifications.marked_all_read') {
+            const readAt = new Date().toISOString();
+            setNotifications((prev) =>
+              prev.map((item) =>
+                item.isRead ? item : { ...item, isRead: true, readAt },
+              ),
+            );
+          } else if (
+            payload.type === 'notification.marked_read' &&
+            payload.notificationId
+          ) {
+            const targetId = payload.notificationId;
+            const readAt =
+              payload.notification?.readAt ?? new Date().toISOString();
+            setNotifications((prev) =>
+              prev.map((item) =>
+                item.id === targetId ? { ...item, isRead: true, readAt } : item,
+              ),
+            );
+          }
+        } catch {
+          // ignore malformed SSE event
+        }
+      };
+
+      source.onmessage = handleNotificationSse;
+      source.addEventListener(
+        'notification.created',
+        handleNotificationSse as EventListener,
+      );
+      source.addEventListener(
+        'notification.marked_read',
+        handleNotificationSse as EventListener,
+      );
+      source.addEventListener(
+        'notifications.marked_all_read',
+        handleNotificationSse as EventListener,
+      );
+    } catch {
+      // ignore if EventSource fails to connect
+    }
+
+    return () => {
+      cancelled = true;
+      source?.close();
+    };
+  }, [accessToken, apiBaseUrl]);
+
   // Listen for cross-micro-frontend 1:1 Chat & Profile inspection events
   React.useEffect(() => {
     function handleOpenChat(event: Event): void {
@@ -514,6 +615,37 @@ export function ShellApp({
   }, []);
 
   const totalUnreadMessages = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
+  const totalUnreadNotifications = notifications.filter((n) => !n.isRead).length;
+
+  function handleMarkAllNotificationsRead(): void {
+    const readAt = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item.isRead ? item : { ...item, isRead: true, readAt },
+      ),
+    );
+    if (accessToken && !accessToken.startsWith('local-session-')) {
+      void fetch(`${apiBaseUrl}/notifications/read-all`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }).catch(() => {});
+    }
+  }
+
+  function handleMarkNotificationRead(notificationId: string): void {
+    const readAt = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item.id === notificationId ? { ...item, isRead: true, readAt } : item,
+      ),
+    );
+    if (accessToken && !accessToken.startsWith('local-session-')) {
+      void fetch(`${apiBaseUrl}/notifications/${notificationId}/read`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }).catch(() => {});
+    }
+  }
   const activeConversation = conversations.find((c) => c.pairKey === activePairKey) ?? null;
   const directMessagesContainerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -750,6 +882,9 @@ export function ShellApp({
     );
   }
 
+  const isNotificationsRoute =
+    Boolean(authenticatedUser) && location.pathname.startsWith('/notifications');
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* WCAG 2.1 AA Skip-to-Content Link */}
@@ -760,7 +895,8 @@ export function ShellApp({
         Skip to main content
       </a>
 
-      {/* Top Global Navigation Header */}
+      {/* Top Global Navigation Header (hidden on full-screen routes like /notifications) */}
+      {!isNotificationsRoute && (
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -811,10 +947,19 @@ export function ShellApp({
                   variant="ghost"
                   size="icon"
                   aria-label="Notifications"
-                  onClick={() => navigate('/help')}
-                  title="Roadside Help & Alerts"
+                  onClick={() => navigate('/notifications')}
+                  title="Notifications"
+                  className="relative"
                 >
                   <Bell className="h-4 w-4" aria-hidden="true" />
+                  {totalUnreadNotifications > 0 && (
+                    <span
+                      aria-label={`${totalUnreadNotifications} unread notifications`}
+                      className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold text-white"
+                    >
+                      {totalUnreadNotifications}
+                    </span>
+                  )}
                 </Button>
 
                 <Link
@@ -837,10 +982,17 @@ export function ShellApp({
           </div>
         </div>
       </header>
+      )}
 
-      {/* Main Content Grid with Desktop Left Rail (Navigation visible only after sign-in) */}
-      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 pb-24 pt-6 sm:px-6 md:pb-12">
-        {authenticatedUser ? (
+      {/* Main Content Grid with Desktop Left Rail (Navigation visible only after sign-in, hidden on full-screen routes) */}
+      <div
+        className={
+          isNotificationsRoute
+            ? 'flex w-full flex-1 flex-col'
+            : 'mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 pb-24 pt-6 sm:px-6 md:pb-12'
+        }
+      >
+        {authenticatedUser && !isNotificationsRoute ? (
           <aside
             aria-label="Desktop Navigation"
             className="hidden w-60 shrink-0 flex-col justify-between md:flex"
@@ -1087,14 +1239,27 @@ export function ShellApp({
                   />
                 }
               />
+              <Route
+                path="/notifications/*"
+                element={
+                  <NotificationsView
+                    notifications={notifications}
+                    isLoading={isNotificationsLoading}
+                    onBack={() => navigate(-1)}
+                    onMarkAllRead={handleMarkAllNotificationsRead}
+                    onMarkAsRead={handleMarkNotificationRead}
+                    onNavigateLink={(linkPath) => navigate(linkPath)}
+                  />
+                }
+              />
               <Route path="*" element={<NotFoundRouteView />} />
             </Routes>
           )}
         </main>
       </div>
 
-      {/* Mobile Bottom Priority Navigation Bar (Visible only after sign-in) */}
-      {authenticatedUser ? (
+      {/* Mobile Bottom Priority Navigation Bar (Visible only after sign-in, hidden on full-screen routes) */}
+      {authenticatedUser && !isNotificationsRoute ? (
         <nav
           aria-label="Mobile Primary Navigation"
           className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-slate-200 bg-white px-2 shadow-lg md:hidden"
