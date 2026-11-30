@@ -43,10 +43,10 @@ describe('CommunityRemoteApp federated remote (Phase 6 Communities, Chat & News)
       screen.getByRole('button', { name: /View members of Western Ghats ADV Tourers/i }),
     );
 
-    const messageButtons = screen.getAllByRole('button', {
-      name: /Start private chat with Vikramaditya Rao/i,
-    });
-    fireEvent.click(messageButtons[0]!);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Member options for Vikramaditya Rao/i }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Message$/i }));
 
     expect(chatListener).toHaveBeenCalledTimes(1);
     window.removeEventListener(RIDERSCLUB_OPEN_CHAT_EVENT, chatListener);
@@ -144,6 +144,16 @@ describe('CommunityRemoteApp federated remote (Phase 6 Communities, Chat & News)
     ).toContain('!mt-0');
     fireEvent.click(screen.getByRole('button', { name: /Group options/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /^Leave$/i }));
+    const leaveDialog = screen.getByRole('dialog', {
+      name: /Leave "Western Ghats ADV Tourers"\?/i,
+    });
+    expect(leaveDialog).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(screen.queryByText('You are not in any groups')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Group options/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Leave$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Leave$/i }));
 
     expect(screen.getByText('You are not in any groups')).toBeTruthy();
   });
@@ -333,16 +343,17 @@ describe('CommunityRemoteApp federated remote (Phase 6 Communities, Chat & News)
         profile: { userId: 'user-admin-1', username: 'rc_admin', displayName: 'RidersClub Admin' },
       }),
     );
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<CommunityRemoteApp />);
     openGroupInfo();
     fireEvent.click(screen.getByRole('button', { name: /Group options/i }));
     fireEvent.click(
       screen.getByRole('menuitem', { name: /Delete community Western Ghats ADV Tourers/i }),
     );
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(
+      screen.getByRole('dialog', { name: /Delete "Western Ghats ADV Tourers"\?/i }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
     expect(screen.getByText(/Deleted community Western Ghats ADV Tourers/i)).toBeTruthy();
-    confirmSpy.mockRestore();
   });
 
   it('allows only ADMIN users to publish news with a header image and description', () => {
@@ -402,5 +413,145 @@ describe('CommunityRemoteApp federated remote (Phase 6 Communities, Chat & News)
     expect(
       screen.getByText('Official tire pressure and hydroplaning guidance for heavy coastal rain.'),
     ).toBeTruthy();
+  });
+
+  it('shows 3-dot member menu in Group Info with only Message for normal users, and Message + Remove user for owner/admin', async () => {
+    const publicCommunity = {
+      id: 'comm-1',
+      name: 'Western Ghats ADV Tourers',
+      slug: 'western-ghats-adv-tourers',
+      description: 'ADV riders',
+      visibility: 'PUBLIC',
+      memberCount: 2,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      viewerMembershipStatus: 'APPROVED',
+      viewerRole: 'MEMBER',
+      founder: {
+        id: 'founder-1',
+        username: 'founder_rider',
+        displayName: 'Founder Rider',
+        avatarUrl: null,
+        city: 'Pune',
+        bio: null,
+        role: 'USER',
+        canReceiveDirectMessage: true,
+      },
+    };
+    const membersPayload = [
+      {
+        id: 'mem-founder',
+        communityId: 'comm-1',
+        userId: 'founder-1',
+        role: 'FOUNDER',
+        status: 'APPROVED',
+        joinedAt: '2026-01-01T00:00:00.000Z',
+        user: publicCommunity.founder,
+      },
+      {
+        id: 'mem-other',
+        communityId: 'comm-1',
+        userId: 'other-user-1',
+        role: 'MEMBER',
+        status: 'APPROVED',
+        joinedAt: '2026-01-02T00:00:00.000Z',
+        user: {
+          id: 'other-user-1',
+          username: 'other_rider',
+          displayName: 'Other Rider',
+          avatarUrl: null,
+          city: 'Mumbai',
+          bio: null,
+          role: 'USER',
+          canReceiveDirectMessage: true,
+        },
+      },
+    ];
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/communities/comm-1/members/other-user-1') && init?.method === 'DELETE') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ communityId: 'comm-1', userId: 'other-user-1', removed: true }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.endsWith('/communities/comm-1')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              community: publicCommunity,
+              members: membersPayload,
+              pendingMembers: [],
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.endsWith('/communities/comm-1/messages')) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
+      if (url.includes('/communities')) {
+        return Promise.resolve(
+          new Response(JSON.stringify([publicCommunity]), { status: 200 }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    });
+
+    window.localStorage.setItem('ridersclub:access_token', 'test-token');
+
+    // 1. Normal user: 3-dot menu only has Message (no Remove user)
+    window.localStorage.setItem(
+      'ridersclub:auth_user',
+      JSON.stringify({
+        id: 'user-normal-1',
+        role: 'USER',
+        profile: { userId: 'user-normal-1', username: 'normal_rider', displayName: 'Normal Rider' },
+      }),
+    );
+
+    const { unmount } = render(<CommunityRemoteApp />);
+    fireEvent.click(await screen.findByText('Western Ghats ADV Tourers'));
+    fireEvent.click(
+      screen.getByRole('button', { name: /View members of Western Ghats ADV Tourers/i }),
+    );
+    await screen.findByRole('button', { name: /Member options for Other Rider/i });
+    fireEvent.click(screen.getByRole('button', { name: /Member options for Other Rider/i }));
+    expect(screen.getByRole('menuitem', { name: /^Message$/i })).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: /Remove Other Rider from Western Ghats ADV Tourers/i }),
+    ).toBeNull();
+    unmount();
+
+    // 2. Owner (founder): 3-dot menu has Message + Remove user, and clicking Remove user removes them
+    window.localStorage.setItem(
+      'ridersclub:auth_user',
+      JSON.stringify({
+        id: 'founder-1',
+        role: 'USER',
+        profile: { userId: 'founder-1', username: 'founder_rider', displayName: 'Founder Rider' },
+      }),
+    );
+    render(<CommunityRemoteApp />);
+    fireEvent.click(await screen.findByText('Western Ghats ADV Tourers'));
+    fireEvent.click(
+      screen.getByRole('button', { name: /View members of Western Ghats ADV Tourers/i }),
+    );
+    await screen.findByRole('button', { name: /Member options for Other Rider/i });
+    fireEvent.click(screen.getByRole('button', { name: /Member options for Other Rider/i }));
+    expect(screen.getByRole('menuitem', { name: /^Message$/i })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: /Remove Other Rider from Western Ghats ADV Tourers/i }),
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: /Remove Other Rider\?/i }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Remove user$/i }));
+    await screen.findByText(/Removed Other Rider from Western Ghats ADV Tourers/i);
+    expect(screen.queryByRole('button', { name: /Member options for Other Rider/i })).toBeNull();
+
+    fetchMock.mockRestore();
   });
 });

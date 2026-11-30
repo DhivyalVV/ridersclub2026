@@ -138,9 +138,9 @@ export function HelpRemoteApp(): React.JSX.Element {
   );
   const [consentChecked, setConsentChecked] = React.useState(false);
   const [showComposer, setShowComposer] = React.useState(false);
-  const [statusFilter, setStatusFilter] = React.useState<
-    'ALL' | 'NEARBY' | HelpRequestStatus
-  >('ALL');
+  const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'NEARBY'>(
+    'ALL',
+  );
   const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
   const [showHeaderInfo, setShowHeaderInfo] = React.useState(false);
 
@@ -280,18 +280,15 @@ export function HelpRemoteApp(): React.JSX.Element {
 
   const filteredRequests = React.useMemo(() => {
     if (statusFilter === 'ALL') return requests;
-    if (statusFilter === 'NEARBY') {
-      const targetCity = detectedCity.trim().toLowerCase();
-      if (!targetCity) {
-        return requests.filter((req) => req.locationSharedWithConsent);
-      }
-      return requests.filter(
-        (req) =>
-          req.locationLabel.toLowerCase().includes(targetCity) ||
-          (req.requester.city ?? '').toLowerCase().includes(targetCity),
-      );
+    const targetCity = detectedCity.trim().toLowerCase();
+    if (!targetCity) {
+      return requests;
     }
-    return requests.filter((req) => req.status === statusFilter);
+    return requests.filter(
+      (req) =>
+        req.locationLabel.toLowerCase().includes(targetCity) ||
+        (req.requester.city ?? '').toLowerCase().includes(targetCity),
+    );
   }, [requests, statusFilter, detectedCity]);
 
   const handleCreateHelpRequest = async (
@@ -772,44 +769,27 @@ export function HelpRemoteApp(): React.JSX.Element {
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              ['ALL', 'All Requests'],
-              [HelpRequestStatus.OPEN, 'Open'],
-              [HelpRequestStatus.ASSISTANCE_OFFERED, 'Assistance Offered'],
-              [HelpRequestStatus.RESOLVED, 'Resolved'],
-            ] as const
-          ).map(([statusKey, label]) => (
-            <Button
-              key={statusKey}
-              size="sm"
-              variant={statusFilter === statusKey ? 'default' : 'outline'}
-              onClick={() => setStatusFilter(statusKey)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant={statusFilter === 'ALL' ? 'default' : 'outline'}
+          onClick={() => setStatusFilter('ALL')}
+        >
+          All Requests
+        </Button>
 
-        <div className="flex items-center gap-2">
+        {Boolean(detectedCity.trim()) && (
           <Button
             size="sm"
             variant={statusFilter === 'NEARBY' ? 'default' : 'outline'}
-            onClick={() => {
-              setStatusFilter((prev) => (prev === 'NEARBY' ? 'ALL' : 'NEARBY'));
-              if (!detectedCity) {
-                requestCurrentCityLocation();
-              }
-            }}
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'NEARBY' ? 'ALL' : 'NEARBY'))
+            }
           >
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            {detectedCity
-              ? `Nearby (${detectedCity})`
-              : `Nearby List (${filteredRequests.length})`}
+            {`Nearby (${detectedCity.trim()})`}
           </Button>
-        </div>
+        )}
       </div>
 
       {/* Active Nearby Requests */}

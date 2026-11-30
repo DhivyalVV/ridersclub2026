@@ -105,4 +105,30 @@ describe('HelpRemoteApp federated remote (Phase 9)', () => {
       ),
     ).toBeTruthy();
   });
+
+  it('shows only All Requests filter by default, and shows Nearby only when user has location', () => {
+    window.localStorage.removeItem('ridersclub:auth_user');
+    window.localStorage.removeItem('ridersclub_auth_user');
+
+    render(<HelpRemoteApp />);
+
+    expect(screen.getByRole('button', { name: 'All Requests' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Assistance Offered' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Resolved' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Nearby/i })).toBeNull();
+
+    cleanup();
+
+    window.localStorage.setItem(
+      'ridersclub:auth_user',
+      JSON.stringify({ profile: { city: 'Bengaluru' } }),
+    );
+    render(<HelpRemoteApp />);
+
+    expect(screen.getByRole('button', { name: 'All Requests' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Nearby \(Bengaluru\)/i })).toBeTruthy();
+
+    window.localStorage.removeItem('ridersclub:auth_user');
+  });
 });

@@ -137,6 +137,7 @@ model User {
   reportsCreated           ContentReport[]           @relation("ReportCreator")
   reportsResolved          ContentReport[]           @relation("ReportResolver")
   moderationAuditLogs      ModerationAuditLog[]      @relation("AuditActor")
+  notifications            Notification[]
 
   @@index([role])
   @@index([accountStatus])
@@ -575,4 +576,29 @@ model ModerationAuditLog {
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
   @@map("moderation_audit_logs")
+}
+
+enum NotificationType {
+  COMMUNITY_ADDED
+  COMMUNITY_JOIN_REQUEST
+  HELP_REQUEST_NEARBY
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  type        NotificationType
+  title       String
+  body        String
+  linkPath    String?
+  referenceId String?          @db.Uuid
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, isRead])
+  @@map("notifications")
 }

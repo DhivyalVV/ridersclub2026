@@ -262,5 +262,72 @@ describe('HelpService', () => {
     expect(updated.offersCount).toBe(1);
     expect(updated.isOfferedByViewer).toBe(true);
   });
+
+  it('notifies riders in the same location when a help request is created', async () => {
+    const createNotificationsForUsers = jest.fn().mockResolvedValue([]);
+    const mockPrisma = {
+      helpRequest: {
+        create: jest.fn().mockResolvedValue({
+          id: 'help-nearby-1',
+          requesterId: 'user-requester-1',
+          category: HelpCategory.FLAT_TIRE,
+          description: 'Need air pump near Indiranagar',
+          vehicleSummary: 'XPulse 200',
+          status: HelpRequestStatus.OPEN,
+          locationConsentGranted: true,
+          locationLabel: 'Indiranagar, Bengaluru',
+          latitude: null,
+          longitude: null,
+          resolvedAt: null,
+          createdAt: new Date('2026-11-30T06:00:00.000Z'),
+          updatedAt: new Date('2026-11-30T06:00:00.000Z'),
+          requester: {
+            id: 'user-requester-1',
+            role: UserRole.USER,
+            phoneNumber: null,
+            allowDirectMessages: 'EVERYONE',
+            profile: {
+              userId: 'user-requester-1',
+              username: 'karthik_xpulse',
+              displayName: 'Karthik Nair',
+              bio: null,
+              avatarUrl: null,
+              city: 'Bengaluru',
+              showPhone: false,
+            },
+          },
+          offers: [],
+        }),
+      },
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'user-bengaluru-1', profile: { city: 'Bengaluru' } },
+          { id: 'user-pune-1', profile: { city: 'Pune' } },
+        ]),
+      },
+    };
+
+    const service = new HelpService(
+      mockPrisma as never,
+      mockProfilesService as never,
+      { createNotificationsForUsers } as never,
+    );
+
+    await service.createHelpRequest('user-requester-1', {
+      category: HelpCategory.FLAT_TIRE,
+      description: 'Need air pump near Indiranagar',
+      locationConsentGranted: true,
+      locationLabel: 'Indiranagar, Bengaluru',
+    });
+
+    expect(createNotificationsForUsers).toHaveBeenCalledWith([
+      expect.objectContaining({
+        userId: 'user-bengaluru-1',
+        type: 'HELP_REQUEST_NEARBY',
+        referenceId: 'help-nearby-1',
+        linkPath: '/help',
+      }),
+    ]);
+  });
 });
 

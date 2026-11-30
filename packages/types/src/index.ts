@@ -618,6 +618,32 @@ export interface AdminUpdateUserStatusPayload {
   reason: string;
 }
 
+export enum NotificationType {
+  COMMUNITY_ADDED = 'COMMUNITY_ADDED',
+  COMMUNITY_JOIN_REQUEST = 'COMMUNITY_JOIN_REQUEST',
+  HELP_REQUEST_NEARBY = 'HELP_REQUEST_NEARBY',
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  linkPath: string | null;
+  referenceId: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsRealtimeEvent {
+  type: 'notification.created' | 'notification.marked_read' | 'notifications.marked_all_read';
+  recipientUserId: string;
+  notification?: NotificationItem;
+  notificationId?: string;
+}
+
 /**
  * Generates a deterministic canonical key for a 1:1 conversation between two users.
  * Ensures that (userA, userB) and (userB, userA) always resolve to the exact same key,

@@ -14,6 +14,7 @@ import {
   Send,
   Share2,
   Trash2,
+  UserMinus,
   X,
   Search,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ import {
   CardTitle,
   MessageUserButton,
   UserProfileCard,
+  openDirectChatWithUser,
   openUserProfileModal,
 } from '@ridersclub/ui';
 
@@ -258,19 +260,33 @@ export function CommunityRemoteApp({
   const [activeCommunity, setActiveCommunity] = React.useState<CommunityItem | null>(null);
   const [showCommunityMembers, setShowCommunityMembers] = React.useState(false);
   const [showGroupOptionsMenu, setShowGroupOptionsMenu] = React.useState(false);
+  const [openMemberMenuId, setOpenMemberMenuId] = React.useState<string | null>(null);
+  const [groupActionConfirm, setGroupActionConfirm] = React.useState<
+    | { action: 'leave' | 'delete'; community: CommunityItem }
+    | { action: 'remove_member'; community: CommunityItem; member: CommunityMemberItem }
+    | null
+  >(null);
 
   React.useEffect(() => {
-    if (!showCommunityMembers) setShowGroupOptionsMenu(false);
+    if (!showCommunityMembers) {
+      setShowGroupOptionsMenu(false);
+      setOpenMemberMenuId(null);
+      setGroupActionConfirm(null);
+    }
   }, [showCommunityMembers]);
 
   React.useEffect(() => {
-    if (!showGroupOptionsMenu) return;
+    if (!showGroupOptionsMenu && !openMemberMenuId && !groupActionConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowGroupOptionsMenu(false);
+      if (e.key === 'Escape') {
+        setShowGroupOptionsMenu(false);
+        setOpenMemberMenuId(null);
+        setGroupActionConfirm(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showGroupOptionsMenu]);
+  }, [showGroupOptionsMenu, openMemberMenuId, groupActionConfirm]);
   const [communityMembers, setCommunityMembers] = React.useState<CommunityMemberItem[]>([]);
   const [pendingMembers, setPendingMembers] = React.useState<CommunityMemberItem[]>([]);
   const [communityMessages, setCommunityMessages] = React.useState<CommunityChatMessageItem[]>([]);
@@ -775,16 +791,6 @@ export function CommunityRemoteApp({
   const handleDeleteCommunity = async (community: CommunityItem) => {
     if (!canDeleteCommunity(community)) return;
 
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.confirm === 'function' &&
-      !window.confirm(
-        `Delete "${community.name}"? This permanently removes the community, its members and all chat messages.`,
-      )
-    ) {
-      return;
-    }
-
     const token = getStoredToken();
     if (token) {
       try {
@@ -811,6 +817,84 @@ export function CommunityRemoteApp({
     setActiveCommunity((prev) => (prev?.id === community.id ? null : prev));
     setShowCommunityMembers(false);
     setStatusBanner(`Deleted community ${community.name}.`);
+  };
+
+  /**
+   * Member removal permissions (applies to both public and private communities):
+   * - Platform ADMIN and community owner (founder) can remove members.
+   * - The community owner (founder) and the current user themselves cannot be removed here.
+   */
+  const canRemoveCommunityMember = (
+    community: CommunityItem,
+    member: CommunityMemberItem,
+  ): boolean => {
+    const user = getStoredUser();
+    if (!user) return false;
+    if (member.userId === user.id) return false;
+    if (
+      member.role === CommunityMemberRole.FOUNDER ||
+      member.userId === community.founder.id
+    ) {
+      return false;
+    }
+    const isAdmin = user.role === UserRole.ADMIN;
+    const isOwner =
+      community.founder.id === user.id ||
+      community.viewerRole === CommunityMemberRole.FOUNDER;
+    return isAdmin || isOwner;
+  };
+
+  const handleRemoveCommunityMember = async (
+    community: CommunityItem,
+    member: CommunityMemberItem,
+  ) => {
+    if (!canRemoveCommunityMember(community, member)) return;
+
+    const token = getStoredToken();
+    if (token) {
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/communities/${community.id}/members/${member.userId}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        if (!res.ok && res.status !== 404) {
+          const data = (await res.json().catch(() => null)) as {
+            message?: string | string[];
+          } | null;
+          const message = Array.isArray(data?.message)
+            ? data?.message.join(', ')
+            : data?.message;
+          setStatusBanner(
+            message || `Unable to remove ${member.user.displayName}.`,
+          );
+          return;
+        }
+      } catch {
+        // Ignore network error in fallback mode
+      }
+    }
+
+    setCommunityMembers((prev) =>
+      prev.filter((m) => m.userId !== member.userId),
+    );
+    setCommunities((prev) =>
+      prev.map((c) =>
+        c.id === community.id
+          ? { ...c, memberCount: Math.max(1, c.memberCount - 1) }
+          : c,
+      ),
+    );
+    setActiveCommunity((prev) =>
+      prev && prev.id === community.id
+        ? { ...prev, memberCount: Math.max(1, prev.memberCount - 1) }
+        : prev,
+    );
+    setStatusBanner(
+      `Removed ${member.user.displayName} from ${community.name}.`,
+    );
   };
 
   const handleOpenCommunityHub = async (community: CommunityItem) => {
@@ -1865,7 +1949,10 @@ export function CommunityRemoteApp({
                             role="menuitem"
                             onClick={() => {
                               setShowGroupOptionsMenu(false);
-                              void handleLeaveCommunity(activeCommunity);
+                              setGroupActionConfirm({
+                                action: 'leave',
+                                community: activeCommunity,
+                              });
                             }}
                             className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none"
                           >
@@ -1879,7 +1966,10 @@ export function CommunityRemoteApp({
                               aria-label={`Delete community ${activeCommunity.name}`}
                               onClick={() => {
                                 setShowGroupOptionsMenu(false);
-                                void handleDeleteCommunity(activeCommunity);
+                                setGroupActionConfirm({
+                                  action: 'delete',
+                                  community: activeCommunity,
+                                });
                               }}
                               className="flex w-full items-center gap-2.5 border-t border-slate-100 px-3.5 py-2.5 text-left text-rose-700 hover:bg-rose-50 focus-visible:bg-rose-50 focus-visible:outline-none"
                             >
@@ -1932,14 +2022,104 @@ export function CommunityRemoteApp({
                       Approved Members ({communityMembers.length})
                     </h3>
                     <div className="space-y-2">
-                      {communityMembers.map((member) => (
-                        <UserProfileCard
-                          key={member.id}
-                          user={member.user}
-                          contextLabel={`Community Member: ${activeCommunity.name}`}
-                          compact
-                        />
-                      ))}
+                      {communityMembers.map((member) => {
+                        const isMenuOpen = openMemberMenuId === member.id;
+                        const canRemove = canRemoveCommunityMember(
+                          activeCommunity,
+                          member,
+                        );
+                        const canDirectMessage = member.user.canReceiveDirectMessage;
+
+                        return (
+                          <UserProfileCard
+                            key={member.id}
+                            user={member.user}
+                            contextLabel={`Community Member: ${activeCommunity.name}`}
+                            compact
+                            actions={
+                              <div className="relative shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Member options for ${member.user.displayName}`}
+                                  aria-haspopup="menu"
+                                  aria-expanded={isMenuOpen}
+                                  onClick={() =>
+                                    setOpenMemberMenuId((prev) =>
+                                      prev === member.id ? null : member.id,
+                                    )
+                                  }
+                                  className="h-8 w-8 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                                >
+                                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                                {isMenuOpen && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40"
+                                      aria-hidden="true"
+                                      onClick={() => setOpenMemberMenuId(null)}
+                                    />
+                                    <div
+                                      role="menu"
+                                      aria-label={`Actions for ${member.user.displayName}`}
+                                      className="absolute right-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm text-slate-800 shadow-lg"
+                                    >
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        disabled={!canDirectMessage}
+                                        title={
+                                          canDirectMessage
+                                            ? `Message ${member.user.displayName}`
+                                            : `${member.user.displayName}'s privacy settings restrict direct messages`
+                                        }
+                                        onClick={() => {
+                                          setOpenMemberMenuId(null);
+                                          openDirectChatWithUser(
+                                            member.user,
+                                            `Community Member: ${activeCommunity.name}`,
+                                          );
+                                        }}
+                                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                      >
+                                        <MessageCircle
+                                          className="h-4 w-4 text-slate-500"
+                                          aria-hidden="true"
+                                        />
+                                        Message
+                                      </button>
+                                      {canRemove ? (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          aria-label={`Remove ${member.user.displayName} from ${activeCommunity.name}`}
+                                          onClick={() => {
+                                            setOpenMemberMenuId(null);
+                                            setGroupActionConfirm({
+                                              action: 'remove_member',
+                                              community: activeCommunity,
+                                              member,
+                                            });
+                                          }}
+                                          className="flex w-full items-center gap-2.5 border-t border-slate-100 px-3.5 py-2 text-left text-rose-700 hover:bg-rose-50 focus-visible:bg-rose-50 focus-visible:outline-none"
+                                        >
+                                          <UserMinus
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                          />
+                                          Remove user
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            }
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -2025,6 +2205,74 @@ export function CommunityRemoteApp({
                     </form>
                   </>
                 )}
+              </div>
+            )}
+
+            {groupActionConfirm && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+                onClick={() => setGroupActionConfirm(null)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="group-action-confirm-title"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+                >
+                  <h3
+                    id="group-action-confirm-title"
+                    className="text-base font-bold text-slate-900"
+                  >
+                    {groupActionConfirm.action === 'delete'
+                      ? `Delete "${groupActionConfirm.community.name}"?`
+                      : groupActionConfirm.action === 'remove_member'
+                        ? `Remove ${groupActionConfirm.member.user.displayName}?`
+                        : `Leave "${groupActionConfirm.community.name}"?`}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-600">
+                    {groupActionConfirm.action === 'delete'
+                      ? 'This permanently removes the community, its members, and all chat messages.'
+                      : groupActionConfirm.action === 'remove_member'
+                        ? `${groupActionConfirm.member.user.displayName} will be removed from "${groupActionConfirm.community.name}".`
+                        : 'You will leave this community and stop receiving its messages.'}
+                  </p>
+                  <div className="mt-5 flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setGroupActionConfirm(null)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-rose-600 text-white hover:bg-rose-700"
+                      onClick={() => {
+                        const target = groupActionConfirm;
+                        setGroupActionConfirm(null);
+                        if (target.action === 'delete') {
+                          void handleDeleteCommunity(target.community);
+                        } else if (target.action === 'remove_member') {
+                          void handleRemoveCommunityMember(
+                            target.community,
+                            target.member,
+                          );
+                        } else {
+                          void handleLeaveCommunity(target.community);
+                        }
+                      }}
+                    >
+                      {groupActionConfirm.action === 'delete'
+                        ? 'Delete'
+                        : groupActionConfirm.action === 'remove_member'
+                          ? 'Remove user'
+                          : 'Leave'}
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </div>

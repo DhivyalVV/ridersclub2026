@@ -162,6 +162,21 @@ export class CommunitiesController {
     return this.communitiesService.approveMember(id, memberUserId, user);
   }
 
+  @Delete(':id/members/:memberUserId')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Remove a member from a public or private community (Owner/Admin)',
+  })
+  async removeMember(
+    @Param('id') id: string,
+    @Param('memberUserId') memberUserId: string,
+    @CurrentUser() user: JwtAccessPayload,
+  ): Promise<{ communityId: string; userId: string; removed: boolean }> {
+    return this.communitiesService.removeMember(id, memberUserId, user);
+  }
+
   @Get(':id/messages')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'List persistent messages in community chat' })

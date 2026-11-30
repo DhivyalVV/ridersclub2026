@@ -239,4 +239,106 @@ describe('ShellApp host micro-frontend & Phase 4 multi-remote orchestration', ()
     expect(screen.getByTestId('open-reports-count').textContent).toBe('1');
     expect(screen.getByText('LISTING_MODERATED_ACTIONED')).toBeTruthy();
   });
+
+  it('navigates from top Notification button to /notifications page with back button, Notification heading, 3-dot Mark all read menu, and live SSE updates', async () => {
+    window.localStorage.setItem('ridersclub:access_token', 'test-jwt-token');
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/auth/me')) {
+        return {
+          ok: true,
+          json: async () => MOCK_NORMAL_RIDER_USER,
+        };
+      }
+      if (url.endsWith('/notifications')) {
+        return {
+          ok: true,
+          json: async () => [],
+        };
+      }
+      if (url.endsWith('/notifications/read-all')) {
+        return {
+          ok: true,
+          json: async () => ({ updatedCount: 1 }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => [],
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    let capturedOnMessage: ((evt: MessageEvent) => void) | null = null;
+    class MockEventSource {
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      addEventListener(type: string, cb: (evt: MessageEvent) => void): void {
+        if (type === 'notification.created') {
+          capturedOnMessage = cb;
+        }
+      }
+      close(): void {}
+    }
+    vi.stubGlobal('EventSource', MockEventSource);
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ShellApp initialAuthenticatedUser={MOCK_NORMAL_RIDER_USER} />
+      </MemoryRouter>,
+    );
+
+    // Click top Notification button
+    const bellButton = screen.getByRole('button', { name: 'Notifications' });
+    fireEvent.click(bellButton);
+
+    // Verify header has Back button, "Notifications" heading, and 3-dot menu
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeTruthy();
+    const menuButton = screen.getByRole('button', { name: 'Notification options' });
+    expect(menuButton).toBeTruthy();
+
+    // Wait for initial notifications fetch to settle
+    await screen.findByText('No notifications yet');
+
+    // Simulate live SSE notification arriving without page refresh
+    React.act(() => {
+      capturedOnMessage?.(
+        new MessageEvent('notification.created', {
+          data: JSON.stringify({
+            type: 'notification.created',
+            recipientUserId: MOCK_NORMAL_RIDER_USER.id,
+            notification: {
+              id: 'notif-live-1',
+              userId: MOCK_NORMAL_RIDER_USER.id,
+              type: 'HELP_REQUEST_NEARBY',
+              title: 'Roadside help requested nearby',
+              body: 'Karthik Nair requested flat tire help near Indiranagar, Bengaluru.',
+              linkPath: '/help',
+              referenceId: 'help-1',
+              isRead: false,
+              readAt: null,
+              createdAt: new Date().toISOString(),
+            },
+          }),
+        }),
+      );
+    });
+
+    // Verify app header, sidebar, and mobile footer are hidden for full-screen view
+    expect(screen.queryByRole('navigation', { name: 'Desktop Navigation' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Mobile Primary Navigation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
+
+    expect(screen.getByText('Roadside help requested nearby')).toBeTruthy();
+    expect(screen.getByText('1 unread notification')).toBeTruthy();
+
+    // Open 3-dot menu and click "Mark all read"
+    fireEvent.click(menuButton);
+    const markAllReadItem = screen.getByRole('menuitem', { name: 'Mark all read' });
+    fireEvent.click(markAllReadItem);
+
+    expect(screen.queryByText('1 unread notification')).toBeNull();
+
+    vi.unstubAllGlobals();
+    window.localStorage.removeItem('ridersclub:access_token');
+  });
 });
