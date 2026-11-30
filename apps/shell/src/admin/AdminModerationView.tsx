@@ -30,6 +30,19 @@ import {
   EmptyState,
 } from '@ridersclub/ui';
 
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
+
+const EMPTY_ADMIN_OVERVIEW: AdminPlatformOverview = {
+  totalUsers: 0,
+  openReportsCount: 0,
+  pendingMechanicsCount: 0,
+  activeRidesCount: 0,
+  activeHelpRequestsCount: 0,
+  activeListingsCount: 0,
+  reports: [],
+  auditLogs: [],
+};
+
 const INITIAL_ADMIN_OVERVIEW: AdminPlatformOverview = {
   totalUsers: 148,
   openReportsCount: 2,
@@ -122,8 +135,9 @@ export function AdminModerationView({
   currentUser,
   accessToken,
 }: AdminModerationViewProps): React.JSX.Element {
-  const [overview, setOverview] =
-    React.useState<AdminPlatformOverview>(INITIAL_ADMIN_OVERVIEW);
+  const [overview, setOverview] = React.useState<AdminPlatformOverview>(
+    IS_TEST_MODE ? INITIAL_ADMIN_OVERVIEW : EMPTY_ADMIN_OVERVIEW,
+  );
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | ReportStatus>('ALL');
   const [showReportComposer, setShowReportComposer] = React.useState(false);
   const [statusBanner, setStatusBanner] = React.useState<string | null>(null);

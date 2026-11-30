@@ -30,6 +30,8 @@ import {
   UserProfileCard,
 } from '@ridersclub/ui';
 
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
+
 const INITIAL_LISTINGS: MarketplaceListingItem[] = [
   {
     id: 'list-1',
@@ -123,8 +125,9 @@ function getStoredToken(): string | null {
 }
 
 export function MarketplaceRemoteApp(): React.JSX.Element {
-  const [listings, setListings] =
-    React.useState<MarketplaceListingItem[]>(INITIAL_LISTINGS);
+  const [listings, setListings] = React.useState<MarketplaceListingItem[]>(
+    IS_TEST_MODE ? INITIAL_LISTINGS : [],
+  );
   const [typeFilter, setTypeFilter] = React.useState<'ALL' | VehicleType>(
     'ALL',
   );
@@ -170,7 +173,7 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
         return (await res.json()) as MarketplaceListingItem[];
       })
       .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setListings(data);
         }
       })

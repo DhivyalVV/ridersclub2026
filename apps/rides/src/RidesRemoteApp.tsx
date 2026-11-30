@@ -35,6 +35,7 @@ import {
 } from '@ridersclub/ui';
 
 const API_BASE_URL = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL) || 'http://localhost:4000/api/v1';
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
 const AUTH_USER_STORAGE_KEY = 'ridersclub_auth_user';
 
 const INITIAL_RIDES: RideItem[] = [
@@ -145,7 +146,9 @@ function getStoredUser(): AuthenticatedUserAccount | null {
 export function RidesRemoteApp(): React.JSX.Element {
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | RideStatus.UPCOMING>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [rides, setRides] = React.useState<RideItem[]>(INITIAL_RIDES);
+  const [rides, setRides] = React.useState<RideItem[]>(
+    IS_TEST_MODE ? INITIAL_RIDES : [],
+  );
   const [statusBanner, setStatusBanner] = React.useState<string | null>(null);
   const [showHeaderInfo, setShowHeaderInfo] = React.useState(false);
 
@@ -171,7 +174,7 @@ export function RidesRemoteApp(): React.JSX.Element {
     fetch(`${API_BASE_URL}/rides`, { headers })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: RideItem[] | null) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setRides(data);
         }
       })

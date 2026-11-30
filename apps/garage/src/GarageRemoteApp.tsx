@@ -22,6 +22,8 @@ import {
   CardTitle,
 } from '@ridersclub/ui';
 
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
+
 const INITIAL_VEHICLES: GarageVehicleItem[] = [
   {
     id: 'veh-1',
@@ -130,10 +132,11 @@ function getStoredToken(): string | null {
 }
 
 export function GarageRemoteApp(): React.JSX.Element {
-  const [vehicles, setVehicles] =
-    React.useState<GarageVehicleItem[]>(INITIAL_VEHICLES);
+  const [vehicles, setVehicles] = React.useState<GarageVehicleItem[]>(
+    IS_TEST_MODE ? INITIAL_VEHICLES : [],
+  );
   const [selectedVehicleId, setSelectedVehicleId] = React.useState<string>(
-    INITIAL_VEHICLES[0]!.id,
+    IS_TEST_MODE ? INITIAL_VEHICLES[0]!.id : '',
   );
   const [showAddVehicle, setShowAddVehicle] = React.useState(false);
   const [showLogService, setShowLogService] = React.useState(false);
@@ -176,9 +179,9 @@ export function GarageRemoteApp(): React.JSX.Element {
         return (await res.json()) as GarageVehicleItem[];
       })
       .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setVehicles(data);
-          setSelectedVehicleId(data[0]!.id);
+          setSelectedVehicleId(data[0]?.id ?? '');
         }
       })
       .catch(() => {

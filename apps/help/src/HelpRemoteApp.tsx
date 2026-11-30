@@ -29,6 +29,8 @@ import {
   UserProfileCard,
 } from '@ridersclub/ui';
 
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
+
 const INITIAL_HELP_REQUESTS: HelpRequestItem[] = [
   {
     id: 'help-1',
@@ -134,7 +136,7 @@ function getStoredUserCity(): string {
 
 export function HelpRemoteApp(): React.JSX.Element {
   const [requests, setRequests] = React.useState<HelpRequestItem[]>(
-    INITIAL_HELP_REQUESTS,
+    IS_TEST_MODE ? INITIAL_HELP_REQUESTS : [],
   );
   const [consentChecked, setConsentChecked] = React.useState(false);
   const [showComposer, setShowComposer] = React.useState(false);
@@ -266,7 +268,7 @@ export function HelpRemoteApp(): React.JSX.Element {
         return (await res.json()) as HelpRequestItem[];
       })
       .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setRequests(data);
         }
       })

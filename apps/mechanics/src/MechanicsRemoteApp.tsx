@@ -27,6 +27,8 @@ import {
   UserProfileCard,
 } from '@ridersclub/ui';
 
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
+
 const INITIAL_MECHANICS: MechanicItem[] = [
   {
     id: 'mech-1',
@@ -113,8 +115,9 @@ function maskPhoneLocal(rawPhone: string): string {
 }
 
 export function MechanicsRemoteApp(): React.JSX.Element {
-  const [mechanics, setMechanics] =
-    React.useState<MechanicItem[]>(INITIAL_MECHANICS);
+  const [mechanics, setMechanics] = React.useState<MechanicItem[]>(
+    IS_TEST_MODE ? INITIAL_MECHANICS : [],
+  );
   const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [showRegisterForm, setShowRegisterForm] =
@@ -141,7 +144,7 @@ export function MechanicsRemoteApp(): React.JSX.Element {
         return (await res.json()) as MechanicItem[];
       })
       .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setMechanics(data);
         }
       })

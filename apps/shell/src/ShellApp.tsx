@@ -71,6 +71,7 @@ const FederatedMarketplaceRemote = React.lazy(() => import('marketplace/App'));
 const FederatedNewsRemote = React.lazy(() => import('news/App'));
 
 const ACCESS_TOKEN_STORAGE_KEY = 'ridersclub:access_token';
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
 const AUTH_USER_STORAGE_KEY = 'ridersclub:auth_user';
 const LEGACY_TOKEN_STORAGE_KEY = 'ridersclub_auth_token';
 const LEGACY_USER_STORAGE_KEY = 'ridersclub_auth_user';
@@ -195,31 +196,35 @@ export function ShellApp({
   const activeSelfDisplayName =
     authenticatedUser?.profile.displayName ?? FALLBACK_GUEST_USER.displayName;
 
-  const [conversations, setConversations] = React.useState<DirectConversationThread[]>([
-    {
-      pairKey: buildConversationPairKey(FALLBACK_GUEST_USER.id, 'user-founder-1'),
-      peer: {
-        id: 'user-founder-1',
-        displayName: 'Vikramaditya Rao',
-        username: 'vikram_adv',
-        avatarUrl: null,
-        bio: 'Lead ride marshal • Tiger 900 Rally Pro',
-        city: 'Bengaluru',
-        role: UserRole.MODERATOR,
-        canReceiveDirectMessage: true,
-      },
-      contextLabel: 'Community: Western Ghats ADV Tourers',
-      unreadCount: 1,
-      messages: [
-        {
-          id: 'msg-seed-1',
-          senderId: 'user-founder-1',
-          body: 'Hey! Welcome to Western Ghats ADV Tourers. Let me know if you are joining Sunday’s Sakleshpur breakfast run.',
-          sentAtLabel: '09:15 AM',
-        },
-      ],
-    },
-  ]);
+  const [conversations, setConversations] = React.useState<DirectConversationThread[]>(
+    IS_TEST_MODE
+      ? [
+          {
+            pairKey: buildConversationPairKey(FALLBACK_GUEST_USER.id, 'user-founder-1'),
+            peer: {
+              id: 'user-founder-1',
+              displayName: 'Vikramaditya Rao',
+              username: 'vikram_adv',
+              avatarUrl: null,
+              bio: 'Lead ride marshal • Tiger 900 Rally Pro',
+              city: 'Bengaluru',
+              role: UserRole.MODERATOR,
+              canReceiveDirectMessage: true,
+            },
+            contextLabel: 'Community: Western Ghats ADV Tourers',
+            unreadCount: 1,
+            messages: [
+              {
+                id: 'msg-seed-1',
+                senderId: 'user-founder-1',
+                body: 'Hey! Welcome to Western Ghats ADV Tourers. Let me know if you are joining Sunday’s Sakleshpur breakfast run.',
+                sentAtLabel: '09:15 AM',
+              },
+            ],
+          },
+        ]
+      : [],
+  );
 
   const [activePairKey, setActivePairKey] = React.useState<string>(
     conversations[0]?.pairKey ?? '',
@@ -268,7 +273,7 @@ export function ShellApp({
         })
           .then((res) => (res.ok ? res.json() : []))
           .then((items: DirectConversationItem[]) => {
-            if (isMounted && Array.isArray(items) && items.length > 0) {
+            if (isMounted && Array.isArray(items)) {
               const mapped = items.map(mapApiConversationToThread);
               setConversations(mapped);
               setActivePairKey((prev) => prev || mapped[0]?.pairKey || '');
@@ -713,6 +718,11 @@ export function ShellApp({
     }
     setAccessToken(null);
     setAuthenticatedUser(null);
+    if (!IS_TEST_MODE) {
+      setConversations([]);
+      setActivePairKey('');
+      setNotifications([]);
+    }
     try {
       window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
       window.localStorage.removeItem(AUTH_USER_STORAGE_KEY);

@@ -53,6 +53,7 @@ export interface CommunityRemoteAppProps {
 }
 
 const API_BASE_URL = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL) || 'http://localhost:4000/api/v1';
+const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
 const AUTH_USER_STORAGE_KEY = 'ridersclub_auth_user';
 const DEFAULT_NEWS_HEADER_IMAGE =
   'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1200&q=80';
@@ -242,8 +243,12 @@ export function CommunityRemoteApp({
   const activeSection: 'communities' | 'news' =
     initialSection === 'news' ? 'news' : 'communities';
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [communities, setCommunities] = React.useState<CommunityItem[]>(INITIAL_COMMUNITIES);
-  const [newsArticles, setNewsArticles] = React.useState<NewsArticleItem[]>(INITIAL_NEWS);
+  const [communities, setCommunities] = React.useState<CommunityItem[]>(
+    IS_TEST_MODE ? INITIAL_COMMUNITIES : [],
+  );
+  const [newsArticles, setNewsArticles] = React.useState<NewsArticleItem[]>(
+    IS_TEST_MODE ? INITIAL_NEWS : [],
+  );
   const [statusBanner, setStatusBanner] = React.useState<string | null>(null);
   const [showHeaderInfo, setShowHeaderInfo] = React.useState(false);
 
@@ -292,12 +297,14 @@ export function CommunityRemoteApp({
   const [communityMessages, setCommunityMessages] = React.useState<CommunityChatMessageItem[]>([]);
   const [lastMessageByCommunity, setLastMessageByCommunity] = React.useState<Record<string, string>>(
     () => {
-      const defaults = Object.fromEntries(
-        INITIAL_COMMUNITIES.map((c) => [
-          c.id,
-          `${c.founder.displayName}: Welcome to ${c.name}! Coordinate rides, share technical advice, or click any member to start a 1:1 private chat.`,
-        ]),
-      );
+      const defaults = IS_TEST_MODE
+        ? Object.fromEntries(
+            INITIAL_COMMUNITIES.map((c) => [
+              c.id,
+              `${c.founder.displayName}: Welcome to ${c.name}! Coordinate rides, share technical advice, or click any member to start a 1:1 private chat.`,
+            ]),
+          )
+        : {};
       try {
         const stored = window.localStorage.getItem('ridersclub:community_last_messages');
         if (stored) {
@@ -367,7 +374,7 @@ export function CommunityRemoteApp({
 
       if (commRes.ok) {
         const commData = (await commRes.json()) as CommunityItem[];
-        if (Array.isArray(commData) && commData.length > 0) {
+        if (Array.isArray(commData)) {
           setCommunities(commData);
           setLastMessageByCommunity((prev) => {
             const next = { ...prev };
@@ -383,7 +390,7 @@ export function CommunityRemoteApp({
 
       if (newsRes.ok) {
         const newsData = (await newsRes.json()) as PaginatedResponse<NewsArticleItem>;
-        if (newsData?.items && newsData.items.length > 0) {
+        if (Array.isArray(newsData?.items)) {
           setNewsArticles(newsData.items);
         }
       }
