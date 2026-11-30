@@ -382,6 +382,9 @@ export class GarageService {
   private async ensureInitialVehiclesSeededForOwner(
     ownerId: string,
   ): Promise<void> {
+    if (process.env.SEED_DEMO_DATA !== 'true') {
+      return;
+    }
     if (this.seededOwners.has(ownerId)) {
       return;
     }

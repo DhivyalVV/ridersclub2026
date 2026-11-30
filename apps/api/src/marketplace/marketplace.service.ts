@@ -279,6 +279,9 @@ export class MarketplaceService {
   }
 
   private async ensureInitialListingsSeeded(): Promise<void> {
+    if (process.env.SEED_DEMO_DATA !== 'true') {
+      return;
+    }
     if (this.seededCheckComplete) {
       return;
     }

@@ -381,6 +381,9 @@ export class RidesService {
   }
 
   private async ensureInitialRidesSeeded(): Promise<void> {
+    if (process.env.SEED_DEMO_DATA !== 'true') {
+      return;
+    }
     if (this.seededCheckComplete) {
       return;
     }

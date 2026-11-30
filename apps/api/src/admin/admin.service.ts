@@ -352,6 +352,9 @@ export class AdminService {
   }
 
   private async ensureInitialModerationSeeded(): Promise<void> {
+    if (process.env.SEED_DEMO_DATA !== 'true') {
+      return;
+    }
     if (this.seededCheckComplete) {
       return;
     }

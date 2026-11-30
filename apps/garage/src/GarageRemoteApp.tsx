@@ -193,13 +193,12 @@ export function GarageRemoteApp(): React.JSX.Element {
     };
   }, []);
 
-  const selectedVehicle =
-    vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0]!;
+  const selectedVehicle: GarageVehicleItem | undefined =
+    vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0];
 
-  const totalSpendInr = selectedVehicle.serviceHistory.reduce(
-    (sum, s) => sum + s.costInr,
-    0,
-  );
+  const totalSpendInr = selectedVehicle
+    ? selectedVehicle.serviceHistory.reduce((sum, s) => sum + s.costInr, 0)
+    : 0;
 
   const handleAddVehicle = async (
     e: React.FormEvent<HTMLFormElement>,
@@ -277,7 +276,7 @@ export function GarageRemoteApp(): React.JSX.Element {
     e.preventDefault();
     setErrorNotice(null);
 
-    if (!srvDescription.trim()) return;
+    if (!selectedVehicle || !srvDescription.trim()) return;
 
     const parsedOdo = Number(srvOdometerKm);
     const parsedCost = Number(srvCostInr);
@@ -374,7 +373,7 @@ export function GarageRemoteApp(): React.JSX.Element {
     e: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     e.preventDefault();
-    if (!newNoteContent.trim()) return;
+    if (!selectedVehicle || !newNoteContent.trim()) return;
 
     const token = getStoredToken();
     if (token) {
@@ -688,6 +687,13 @@ export function GarageRemoteApp(): React.JSX.Element {
       </div>
 
       {/* Selected Vehicle Details */}
+      {!selectedVehicle ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-slate-600">
+            No vehicles in your garage yet. Click &ldquo;Add Vehicle&rdquo; above to add your first motorcycle or car.
+          </CardContent>
+        </Card>
+      ) : (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Service History Column */}
         <Card className="lg:col-span-2">
@@ -903,6 +909,7 @@ export function GarageRemoteApp(): React.JSX.Element {
           </Card>
         </div>
       </div>
+      )}
     </section>
   );
 }
