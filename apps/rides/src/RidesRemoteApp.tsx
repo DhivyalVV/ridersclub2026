@@ -31,6 +31,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  EmptyState,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -772,6 +773,18 @@ export function RidesRemoteApp(): React.JSX.Element {
       </div>
 
       {/* Rides Grid */}
+      {filteredRides.length === 0 ? (
+        <EmptyState
+          fullHeight
+          icon={<Compass className="h-7 w-7" aria-hidden="true" />}
+          title="No group rides yet"
+          description={
+            normalizedSearch
+              ? 'No rides matched your search. Try a different route or clear your search filter.'
+              : 'There are no upcoming rides scheduled right now. Click "Host a Ride" above to organize one.'
+          }
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {filteredRides.map((ride) => {
           const isFull = ride.participantCount >= ride.capacity;
@@ -882,6 +895,7 @@ export function RidesRemoteApp(): React.JSX.Element {
           );
         })}
       </div>
+      )}
     </section>
   );
 }

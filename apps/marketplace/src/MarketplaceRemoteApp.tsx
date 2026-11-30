@@ -27,6 +27,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  EmptyState,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -727,6 +728,14 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
         </div>
       </div>
 
+      {filteredAndSortedListings.length === 0 ? (
+        <EmptyState
+          fullHeight
+          icon={<Tag className="h-7 w-7" aria-hidden="true" />}
+          title="No marketplace listings yet"
+          description="There are no vehicles listed right now. Click above to post a motorcycle or car for sale."
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {filteredAndSortedListings.map((listing) => {
           const isExpanded = expandedListingId === listing.id;
@@ -874,6 +883,7 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
           );
         })}
       </div>
+      )}
     </section>
   );
 }

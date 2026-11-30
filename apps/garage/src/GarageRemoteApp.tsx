@@ -20,6 +20,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
 } from '@ridersclub/ui';
 
 const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
@@ -688,11 +689,12 @@ export function GarageRemoteApp(): React.JSX.Element {
 
       {/* Selected Vehicle Details */}
       {!selectedVehicle ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-600">
-            No vehicles in your garage yet. Click &ldquo;Add Vehicle&rdquo; above to add your first motorcycle or car.
-          </CardContent>
-        </Card>
+        <EmptyState
+          fullHeight
+          icon={<Wrench className="h-7 w-7" aria-hidden="true" />}
+          title="Your garage is empty"
+          description='No vehicles in your garage yet. Click "Add Vehicle" above to add your first motorcycle or car.'
+        />
       ) : (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Service History Column */}

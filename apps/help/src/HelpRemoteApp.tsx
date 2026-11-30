@@ -26,6 +26,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  EmptyState,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -795,6 +796,14 @@ export function HelpRemoteApp(): React.JSX.Element {
       </div>
 
       {/* Active Nearby Requests */}
+      {filteredRequests.length === 0 ? (
+        <EmptyState
+          fullHeight
+          icon={<ShieldAlert className="h-7 w-7" aria-hidden="true" />}
+          title="No roadside help requests"
+          description="All clear! There are no active roadside help requests right now. Use the button above if you need peer assistance."
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {filteredRequests.map((req) => {
           const isClosed =
@@ -942,6 +951,7 @@ export function HelpRemoteApp(): React.JSX.Element {
           );
         })}
       </div>
+      )}
     </section>
   );
 }

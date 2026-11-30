@@ -1,1 +1,1 @@
-{"version":3,"file":"NewsRemoteApp.d.ts","sourceRoot":"","sources":["../../../../src/NewsRemoteApp.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,KAAK,MAAM,OAAO,CAAC;AAgJ/B,wBAAgB,aAAa,IAAI,KAAK,CAAC,GAAG,CAAC,OAAO,CAuzBjD;AAED,eAAe,aAAa,CAAC"}
+{"version":3,"file":"NewsRemoteApp.d.ts","sourceRoot":"","sources":["../../../../src/NewsRemoteApp.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,KAAK,MAAM,OAAO,CAAC;AAiJ/B,wBAAgB,aAAa,IAAI,KAAK,CAAC,GAAG,CAAC,OAAO,CA8zBjD;AAED,eAAe,aAAa,CAAC"}

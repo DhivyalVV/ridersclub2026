@@ -1450,6 +1450,7 @@ export function ShellApp({
               <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
                 {conversations.length === 0 ? (
                   <EmptyState
+                    fullHeight
                     title="No conversations yet"
                     description="Click on any rider profile across Communities, News, Rides, Help, Mechanics, or Marketplace to start a 1:1 chat."
                   />

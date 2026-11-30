@@ -26,6 +26,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  EmptyState,
   MessageUserButton,
   UserProfileCard,
 } from '@ridersclub/ui';
@@ -893,6 +894,13 @@ export function NewsRemoteApp(): React.JSX.Element {
             </CardContent>
           </Card>
         </article>
+      ) : newsArticles.length === 0 ? (
+        <EmptyState
+          fullHeight
+          icon={<BookOpen className="h-7 w-7" aria-hidden="true" />}
+          title="No news articles published yet"
+          description="Check back soon for community announcements, touring guides, and maintenance advisories."
+        />
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {newsArticles.map((article) => (

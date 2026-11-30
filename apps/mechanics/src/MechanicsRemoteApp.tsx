@@ -24,6 +24,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  EmptyState,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -590,6 +591,14 @@ export function MechanicsRemoteApp(): React.JSX.Element {
         </div>
       </div>
 
+      {filteredMechanics.length === 0 ? (
+        <EmptyState
+          fullHeight
+          icon={<Wrench className="h-7 w-7" aria-hidden="true" />}
+          title="No mechanics listed yet"
+          description="There are no workshops matching your filters right now. Register a workshop above to add one."
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {filteredMechanics.map((mechanic) => {
           const isVerified =
@@ -717,6 +726,7 @@ export function MechanicsRemoteApp(): React.JSX.Element {
           );
         })}
       </div>
+      )}
     </section>
   );
 }
