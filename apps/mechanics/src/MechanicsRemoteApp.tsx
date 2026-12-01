@@ -25,6 +25,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -119,7 +120,6 @@ export function MechanicsRemoteApp(): React.JSX.Element {
   const [mechanics, setMechanics] = React.useState<MechanicItem[]>(
     IS_TEST_MODE ? INITIAL_MECHANICS : [],
   );
-  const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [showRegisterForm, setShowRegisterForm] =
     React.useState<boolean>(false);
@@ -137,6 +137,8 @@ export function MechanicsRemoteApp(): React.JSX.Element {
   const [contactPhone, setContactPhone] = React.useState('+91 98450 77812');
   const [contactPhonePublic, setContactPhonePublic] = React.useState(false);
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   React.useEffect(() => {
     let active = true;
     fetch(`${API_BASE_URL}/mechanics`)
@@ -151,6 +153,11 @@ export function MechanicsRemoteApp(): React.JSX.Element {
       })
       .catch(() => {
         // Fallback to initial seeded mechanics in standalone/test mode
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -158,22 +165,16 @@ export function MechanicsRemoteApp(): React.JSX.Element {
   }, []);
 
   const filteredMechanics = React.useMemo(() => {
-    return mechanics.filter((m) => {
-      const matchesCategory =
-        selectedCategory === 'ALL' ||
-        m.serviceCategories.some((c) =>
-          c.toLowerCase().includes(selectedCategory.toLowerCase()),
-        );
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return mechanics;
+    return mechanics.filter(
+      (m) =>
         m.businessName.toLowerCase().includes(q) ||
         m.city.toLowerCase().includes(q) ||
         m.description.toLowerCase().includes(q) ||
-        m.serviceCategories.some((c) => c.toLowerCase().includes(q));
-      return matchesCategory && matchesSearch;
-    });
-  }, [mechanics, selectedCategory, searchQuery]);
+        m.serviceCategories.some((c) => c.toLowerCase().includes(q)),
+    );
+  }, [mechanics, searchQuery]);
 
   const handleRegisterWorkshop = async (
     e: React.FormEvent<HTMLFormElement>,
@@ -337,6 +338,7 @@ export function MechanicsRemoteApp(): React.JSX.Element {
       aria-label="Mechanics and Service Providers Federated Module"
       className="space-y-6"
     >
+      {isLoading && <Loading label="Loading mechanics..." />}
       <div className="relative rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">
         <div className="absolute right-2.5 top-2.5">
           <Button
@@ -558,37 +560,20 @@ export function MechanicsRemoteApp(): React.JSX.Element {
         </Card>
       )}
 
-      {/* Search & Category Filter Bar */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap gap-2">
-          {['ALL', 'Suspension', 'Diagnostics', 'Tire', 'Brake'].map(
-            (category) => (
-              <Button
-                key={category}
-                size="sm"
-                variant={selectedCategory === category ? 'default' : 'outline'}
-                onClick={() => setSelectedCategory(category)}
-              >
-                {category === 'ALL' ? 'All Specialties' : category}
-              </Button>
-            ),
-          )}
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Search mechanics by name or city"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by city, workshop, specialty..."
-            className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-xs text-slate-900"
-          />
-        </div>
+      {/* Search Bar */}
+      <div className="relative w-full sm:w-72">
+        <Search
+          className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          aria-label="Search mechanics by name or city"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search by city, workshop, specialty..."
+          className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-xs text-slate-900"
+        />
       </div>
 
       {filteredMechanics.length === 0 ? (
@@ -596,7 +581,7 @@ export function MechanicsRemoteApp(): React.JSX.Element {
           fullHeight
           icon={<Wrench className="h-7 w-7" aria-hidden="true" />}
           title="No mechanics listed yet"
-          description="There are no workshops matching your filters right now. Register a workshop above to add one."
+          description="There are no workshops matching your search right now. Register a workshop above to add one."
         />
       ) : (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

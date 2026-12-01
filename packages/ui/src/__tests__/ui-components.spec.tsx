@@ -6,6 +6,8 @@ import {
   RIDERSCLUB_OPEN_CHAT_EVENT,
   UserProfileCard,
   RemoteErrorBoundary,
+  Loading,
+  RemoteLoadingState,
   getInitials,
 } from '../index.js';
 
@@ -78,6 +80,19 @@ describe('@ridersclub/ui design system components', () => {
     expect(screen.getByText(/Network chunks unreachable/i)).toBeTruthy();
 
     spy.mockRestore();
+  });
+
+  it('renders Loading and RemoteLoadingState centered with accessible status role', () => {
+    render(<Loading label="Loading listings..." />);
+    const status = screen.getByRole('status');
+    expect(status.className).toContain('fixed inset-0');
+    expect(screen.getByText('Loading listings...')).toBeTruthy();
+
+    cleanup();
+
+    render(<RemoteLoadingState remoteName="Marketplace" />);
+    expect(screen.getByRole('status').className).toContain('fixed inset-0');
+    expect(screen.getByText('Loading Marketplace...')).toBeTruthy();
   });
 });
 

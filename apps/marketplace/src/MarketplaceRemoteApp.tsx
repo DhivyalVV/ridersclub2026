@@ -28,6 +28,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -166,6 +167,8 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
     },
   ]);
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   React.useEffect(() => {
     let active = true;
     fetch(`${API_BASE_URL}/marketplace/listings`)
@@ -180,6 +183,11 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
       })
       .catch(() => {
         // Fallback to initial seeded listings in standalone/test mode
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -384,6 +392,7 @@ export function MarketplaceRemoteApp(): React.JSX.Element {
       aria-label="Secondhand Cars and Bikes Marketplace Federated Module"
       className="space-y-6"
     >
+      {isLoading && <Loading label="Loading marketplace..." />}
       <div className="relative rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">
         <div className="absolute right-2.5 top-2.5">
           <Button

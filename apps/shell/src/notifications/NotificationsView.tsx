@@ -11,7 +11,7 @@ import {
   NotificationType,
   type NotificationItem,
 } from '@ridersclub/types';
-import { Button, Card, CardContent } from '@ridersclub/ui';
+import { Button, Card, Loading } from '@ridersclub/ui';
 
 export interface NotificationsViewProps {
   notifications: NotificationItem[];
@@ -151,11 +151,7 @@ export function NotificationsView({
       {/* Notifications List */}
       <div className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
       {isLoading ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-600">
-            Loading notifications...
-          </CardContent>
-        </Card>
+        <Loading label="Loading notifications..." />
       ) : notifications.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">

@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils.js';
+import { Loading } from './loading.js';
 
 export function Skeleton({
   className,
@@ -20,22 +20,7 @@ export interface RemoteLoadingStateProps {
 }
 
 export function RemoteLoadingState({ remoteName }: RemoteLoadingStateProps): React.JSX.Element {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm"
-    >
-      <Loader2 className="h-8 w-8 animate-spin text-primary-600" aria-hidden="true" />
-      <p className="mt-3 text-sm font-medium text-slate-800">
-        Loading {remoteName}...
-      </p>
-      <div className="mt-6 grid w-full max-w-md grid-cols-2 gap-3">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-      </div>
-    </div>
-  );
+  return <Loading fullScreen label={`Loading ${remoteName}...`} />;
 }
 
 export interface EmptyStateProps {

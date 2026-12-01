@@ -15,10 +15,12 @@ describe('GarageRemoteApp federated remote (Phase 11)', () => {
     ).toBeTruthy();
     expect(screen.getByText(/10,000 km Periodic Service/i)).toBeTruthy();
 
-    const carButton = screen.getByRole('button', {
+    fireEvent.click(screen.getByRole('button', { name: /Select vehicle/i }));
+
+    const carOption = screen.getByRole('option', {
       name: /Skoda Octavia 2.0 TSI L&K/i,
     });
-    fireEvent.click(carButton);
+    fireEvent.click(carOption);
 
     expect(
       screen.getByText(

@@ -20,6 +20,10 @@ export {
 } from './components/card.js';
 export { Avatar, getInitials, type AvatarProps } from './components/avatar.js';
 export {
+  Loading,
+  type LoadingProps,
+} from './components/loading.js';
+export {
   Skeleton,
   RemoteLoadingState,
   EmptyState,

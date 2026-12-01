@@ -32,6 +32,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -166,7 +167,10 @@ export function RidesRemoteApp(): React.JSX.Element {
   const [selectedRide, setSelectedRide] = React.useState<RideItem | null>(null);
   const [selectedRoster, setSelectedRoster] = React.useState<RideParticipantItem[]>([]);
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   React.useEffect(() => {
+    let active = true;
     const token = getStoredToken();
     const headers: Record<string, string> = token
       ? { Authorization: `Bearer ${token}` }
@@ -175,13 +179,22 @@ export function RidesRemoteApp(): React.JSX.Element {
     fetch(`${API_BASE_URL}/rides`, { headers })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: RideItem[] | null) => {
-        if (Array.isArray(data)) {
+        if (active && Array.isArray(data)) {
           setRides(data);
         }
       })
       .catch(() => {
         // Keep initial rides in standalone/unit test mode
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -428,6 +441,7 @@ export function RidesRemoteApp(): React.JSX.Element {
 
   return (
     <section aria-label="Group Rides Federated Module" className="space-y-6">
+      {isLoading && <Loading label="Loading group rides..." />}
       <div className="relative rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">
         <div className="absolute right-2.5 top-2.5">
           <Button

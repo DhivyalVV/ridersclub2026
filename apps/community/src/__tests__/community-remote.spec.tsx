@@ -554,4 +554,38 @@ describe('CommunityRemoteApp federated remote (Phase 6 Communities, Chat & News)
 
     fetchMock.mockRestore();
   });
+
+  it('returns from group info to chat and from chat to community list on browser/mobile back popstate', async () => {
+    window.history.replaceState(null, '', '/communities');
+    render(<CommunityRemoteApp />);
+
+    fireEvent.change(screen.getByRole('searchbox', { name: /Search communities/i }), {
+      target: { value: 'Western Ghats' },
+    });
+    fireEvent.click(screen.getByText('Western Ghats ADV Tourers'));
+    expect(screen.getByRole('button', { name: /Back to communities list/i })).toBeTruthy();
+    expect(window.location.search).toContain('community=');
+
+    // Open Group Info
+    fireEvent.click(
+      screen.getByRole('button', { name: /View members of Western Ghats ADV Tourers/i }),
+    );
+    expect(screen.getByRole('button', { name: /Back to community chat/i })).toBeTruthy();
+
+    // First mobile/browser Back: Group Info -> Community Chat
+    window.history.replaceState(
+      { communityChat: true, communitySlug: 'western-ghats-adv-tourers' },
+      '',
+      window.location.href,
+    );
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.getByRole('button', { name: /Back to communities list/i })).toBeTruthy();
+
+    // Second mobile/browser Back: Community Chat -> Community List
+    window.history.replaceState(null, '', '/communities');
+    fireEvent(window, new PopStateEvent('popstate'));
+
+    expect(screen.queryByRole('button', { name: /Back to communities list/i })).toBeNull();
+    expect(screen.getByText('Western Ghats ADV Tourers')).toBeTruthy();
+  });
 });

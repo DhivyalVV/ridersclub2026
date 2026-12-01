@@ -1,6 +1,8 @@
 import * as React from 'react';
 import {
   Calendar,
+  Check,
+  ChevronDown,
   FileText,
   Gauge,
   Info,
@@ -21,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
 } from '@ridersclub/ui';
 
 const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
@@ -144,6 +147,7 @@ export function GarageRemoteApp(): React.JSX.Element {
   const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
   const [errorNotice, setErrorNotice] = React.useState<string | null>(null);
   const [showHeaderInfo, setShowHeaderInfo] = React.useState(false);
+  const [isVehicleMenuOpen, setIsVehicleMenuOpen] = React.useState(false);
 
   // Add Vehicle form state
   const [newType, setNewType] = React.useState<VehicleType>(
@@ -167,11 +171,14 @@ export function GarageRemoteApp(): React.JSX.Element {
   // Private Note form state
   const [newNoteContent, setNewNoteContent] = React.useState('');
 
+  const [isLoading, setIsLoading] = React.useState(false);
+
   React.useEffect(() => {
     let active = true;
     const token = getStoredToken();
     if (!token) return;
 
+    setIsLoading(true);
     fetch(`${API_BASE_URL}/garage/vehicles`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -187,6 +194,11 @@ export function GarageRemoteApp(): React.JSX.Element {
       })
       .catch(() => {
         // Keep seeded vehicles in standalone/offline mode
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -437,6 +449,7 @@ export function GarageRemoteApp(): React.JSX.Element {
       aria-label="Private Garage and Service History Federated Module"
       className="space-y-6"
     >
+      {isLoading && <Loading label="Loading garage..." />}
       <div className="relative rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">
         <div className="absolute right-2.5 top-2.5">
           <Button
@@ -654,38 +667,93 @@ export function GarageRemoteApp(): React.JSX.Element {
         </Card>
       )}
 
-      {/* Vehicle Selector */}
-      <div className="flex flex-wrap gap-3">
-        {vehicles.map((vehicle) => {
-          const isSelected = vehicle.id === selectedVehicle.id;
-          return (
-            <button
-              key={vehicle.id}
-              type="button"
-              onClick={() => setSelectedVehicleId(vehicle.id)}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all ${
-                isSelected
-                  ? 'border-primary-600 bg-primary-50 text-primary-950 shadow-sm ring-2 ring-primary-600/20'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={isSelected ? 'default' : 'outline'}>
-                    {vehicle.type}
-                  </Badge>
-                  <span className="text-xs font-medium text-slate-500">
-                    {vehicle.year}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm font-bold">
-                  {vehicle.make} {vehicle.model}
-                </p>
+      {/* Vehicle Selector Dropdown */}
+      {selectedVehicle && (
+        <div className="relative w-full">
+          <button
+            type="button"
+            aria-label="Select vehicle"
+            aria-expanded={isVehicleMenuOpen}
+            aria-haspopup="listbox"
+            onClick={() => setIsVehicleMenuOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-slate-900 shadow-sm transition-colors hover:bg-slate-50 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Badge variant="default">{selectedVehicle.type}</Badge>
+                <span className="text-xs font-medium text-slate-500">
+                  {selectedVehicle.year}
+                </span>
               </div>
-            </button>
-          );
-        })}
-      </div>
+              <p className="mt-1 truncate text-sm font-bold text-slate-900">
+                {selectedVehicle.make} {selectedVehicle.model}
+              </p>
+            </div>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
+                isVehicleMenuOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {isVehicleMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                aria-hidden="true"
+                onClick={() => setIsVehicleMenuOpen(false)}
+              />
+              <div
+                role="listbox"
+                aria-label="Garage vehicles"
+                className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+              >
+                {vehicles.map((vehicle) => {
+                  const isSelected = vehicle.id === selectedVehicle.id;
+                  return (
+                    <button
+                      key={vehicle.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setSelectedVehicleId(vehicle.id);
+                        setIsVehicleMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                        isSelected
+                          ? 'bg-primary-50 text-primary-950'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={isSelected ? 'default' : 'outline'}>
+                            {vehicle.type}
+                          </Badge>
+                          <span className="text-xs font-medium text-slate-500">
+                            {vehicle.year}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-sm font-bold">
+                          {vehicle.make} {vehicle.model}
+                        </p>
+                      </div>
+                      {isSelected && (
+                        <Check
+                          className="h-4 w-4 shrink-0 text-primary-600"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Selected Vehicle Details */}
       {!selectedVehicle ? (

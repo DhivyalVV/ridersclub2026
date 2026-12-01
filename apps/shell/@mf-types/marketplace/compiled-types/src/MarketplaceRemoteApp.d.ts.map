@@ -1,1 +1,1 @@
-{"version":3,"file":"MarketplaceRemoteApp.d.ts","sourceRoot":"","sources":["../../../../src/MarketplaceRemoteApp.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,KAAK,MAAM,OAAO,CAAC;AA+H/B,wBAAgB,oBAAoB,IAAI,KAAK,CAAC,GAAG,CAAC,OAAO,CAyvBxD;AAED,eAAe,oBAAoB,CAAC"}
+{"version":3,"file":"MarketplaceRemoteApp.d.ts","sourceRoot":"","sources":["../../../../src/MarketplaceRemoteApp.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,KAAK,MAAM,OAAO,CAAC;AAgI/B,wBAAgB,oBAAoB,IAAI,KAAK,CAAC,GAAG,CAAC,OAAO,CAiwBxD;AAED,eAAe,oBAAoB,CAAC"}

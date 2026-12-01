@@ -28,6 +28,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
 } from '@ridersclub/ui';
 
 const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
@@ -151,6 +152,7 @@ export function AdminModerationView({
   const [targetLabel, setTargetLabel] = React.useState('');
   const [reportReason, setReportReason] = React.useState('');
   const [composerError, setComposerError] = React.useState<string | null>(null);
+  const [isLoading, setIsLoading] = React.useState(false);
 
   const effectiveRole = currentUser?.role ?? UserRole.USER;
   const isModeratorOrAdmin =
@@ -161,6 +163,7 @@ export function AdminModerationView({
       return;
     }
     let isMounted = true;
+    setIsLoading(true);
 
     fetch(`${apiBaseUrl}/admin/overview`, {
       headers: {
@@ -175,6 +178,11 @@ export function AdminModerationView({
       })
       .catch(() => {
         // Keep seeded fallback overview when offline
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -377,6 +385,7 @@ export function AdminModerationView({
 
   return (
     <div className="space-y-6">
+      {isLoading && <Loading label="Loading moderation overview..." />}
       {/* Deep Cobalt Governance Header Banner */}
       <div className="relative rounded-2xl bg-gradient-to-r from-primary-950 via-primary-900 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">
         <div className="absolute right-2.5 top-2.5">

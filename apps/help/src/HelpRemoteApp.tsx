@@ -27,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   UserProfileCard,
 } from '@ridersclub/ui';
 
@@ -258,6 +259,8 @@ export function HelpRemoteApp(): React.JSX.Element {
     }
   };
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   React.useEffect(() => {
     let active = true;
     const token = getStoredToken();
@@ -275,6 +278,11 @@ export function HelpRemoteApp(): React.JSX.Element {
       })
       .catch(() => {
         // Fallback to initial seeded requests when running standalone in tests
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -501,6 +509,7 @@ export function HelpRemoteApp(): React.JSX.Element {
       aria-label="Roadside Help and Assistance Federated Module"
       className="space-y-6"
     >
+      {isLoading && <Loading label="Loading help requests..." />}
       {/* Mandatory Official Emergency Disclaimer Banner (Section 8) */}
       <div
         role="region"

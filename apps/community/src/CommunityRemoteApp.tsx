@@ -43,6 +43,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   MessageUserButton,
   UserProfileCard,
   openDirectChatWithUser,
@@ -361,12 +362,15 @@ export function CommunityRemoteApp({
     setShowNewsComposer(false);
   }, [initialSection]);
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   const loadLiveCommunitiesAndNews = React.useCallback(async () => {
     const token = getStoredToken();
     const headers: Record<string, string> = token
       ? { Authorization: `Bearer ${token}` }
       : {};
 
+    setIsLoading(true);
     try {
       const [commRes, newsRes] = await Promise.all([
         fetch(`${API_BASE_URL}/communities`, { headers, credentials: 'include' }),
@@ -397,6 +401,8 @@ export function CommunityRemoteApp({
       }
     } catch {
       // Keep initial preview items when running standalone or in unit tests
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -413,35 +419,57 @@ export function CommunityRemoteApp({
     (() => {
       if (typeof window === 'undefined') return null;
       try {
-        return new URLSearchParams(window.location.search).get('invite')?.trim() || null;
+        const params = new URLSearchParams(window.location.search);
+        return (params.get('community') || params.get('invite'))?.trim() || null;
       } catch {
         return null;
       }
     })(),
   );
 
-  // Sync browser URL with the currently opened community (and clear stale ?invite= on list view)
+  // Sync browser URL with the currently opened community (and clear stale ?community= / ?invite= on list view)
   React.useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     if (activeSection !== 'communities') return;
 
     if (activeCommunity) {
       pendingInviteSlugRef.current = null;
-      const nextUrl = `${window.location.pathname}?invite=${encodeURIComponent(activeCommunity.slug)}`;
+      const nextUrl = `${window.location.pathname}?community=${encodeURIComponent(activeCommunity.slug)}`;
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-        window.history.replaceState(null, '', nextUrl);
+        window.history.replaceState(window.history.state, '', nextUrl);
       }
-    } else if (!pendingInviteSlugRef.current && window.location.search.includes('invite=')) {
-      window.history.replaceState(null, '', window.location.pathname);
+    } else if (
+      !pendingInviteSlugRef.current &&
+      (window.location.search.includes('community=') || window.location.search.includes('invite='))
+    ) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
     }
   }, [activeCommunity, activeSection]);
+
+  // Close active community chat when the browser/mobile Back button pops ?community= / ?invite=
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const activeSlug = params.get('community') || params.get('invite');
+      if (!activeSlug) {
+        pendingInviteSlugRef.current = null;
+        setShowCommunityMembers(false);
+        setActiveCommunity(null);
+      } else if (!(window.history.state as { communityMembers?: boolean } | null)?.communityMembers) {
+        setShowCommunityMembers(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   React.useEffect(() => {
     return () => {
       if (
         typeof window !== 'undefined' &&
         window.history?.replaceState &&
-        window.location.search.includes('invite=')
+        (window.location.search.includes('community=') || window.location.search.includes('invite='))
       ) {
         window.history.replaceState(null, '', window.location.pathname);
       }
@@ -909,12 +937,19 @@ export function CommunityRemoteApp({
     pendingInviteSlugRef.current = null;
     setActiveCommunity(community);
     setShowCommunityMembers(false);
-    if (typeof window !== 'undefined' && window.history?.replaceState) {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}?invite=${encodeURIComponent(community.slug)}`,
-      );
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      const nextUrl = `${window.location.pathname}?community=${encodeURIComponent(community.slug)}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      const nextState = {
+        ...((window.history.state as Record<string, unknown> | null) ?? {}),
+        communityChat: true,
+        communitySlug: community.slug,
+      };
+      if (currentUrl !== nextUrl && !(window.history.state as { communityChat?: boolean } | null)?.communityChat) {
+        window.history.pushState(nextState, '', nextUrl);
+      } else if (window.history.replaceState) {
+        window.history.replaceState(nextState, '', nextUrl);
+      }
     }
     setChatAccessError(null);
     setCommunityMembers([
@@ -1482,6 +1517,7 @@ export function CommunityRemoteApp({
       }
       className="flex flex-1 flex-col space-y-6"
     >
+      {isLoading && <Loading label="Loading communities..." />}
       {/* Header Banner (hidden when a full-screen community chat or full news page is open) */}
       {!(activeSection === 'communities' && activeCommunity) &&
         !(activeSection === 'news' && selectedArticle) && (
@@ -1852,9 +1888,21 @@ export function CommunityRemoteApp({
                     onClick={() => {
                       if (showCommunityMembers) {
                         setShowCommunityMembers(false);
+                        if (
+                          typeof window !== 'undefined' &&
+                          (window.history.state as { communityMembers?: boolean } | null)?.communityMembers
+                        ) {
+                          window.history.back();
+                        }
                       } else {
                         setShowCommunityMembers(false);
                         setActiveCommunity(null);
+                        if (
+                          typeof window !== 'undefined' &&
+                          (window.history.state as { communityChat?: boolean } | null)?.communityChat
+                        ) {
+                          window.history.back();
+                        }
                       }
                     }}
                     className="h-8 w-7 shrink-0 px-0 text-white hover:bg-primary-800 hover:text-white sm:h-9 sm:w-9"
@@ -1883,7 +1931,23 @@ export function CommunityRemoteApp({
                     <button
                       type="button"
                       aria-label={`View members of ${activeCommunity.name}`}
-                      onClick={() => setShowCommunityMembers(true)}
+                      onClick={() => {
+                        setShowCommunityMembers(true);
+                        if (
+                          typeof window !== 'undefined' &&
+                          window.history?.pushState &&
+                          !(window.history.state as { communityMembers?: boolean } | null)?.communityMembers
+                        ) {
+                          window.history.pushState(
+                            {
+                              ...((window.history.state as Record<string, unknown> | null) ?? {}),
+                              communityMembers: true,
+                            },
+                            '',
+                            window.location.href,
+                          );
+                        }
+                      }}
                       className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-primary-800 sm:gap-2.5 sm:px-2"
                     >
                       <Avatar

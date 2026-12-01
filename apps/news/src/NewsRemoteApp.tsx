@@ -27,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   MessageUserButton,
   UserProfileCard,
 } from '@ridersclub/ui';
@@ -163,12 +164,15 @@ export function NewsRemoteApp(): React.JSX.Element {
   const [selectedArticle, setSelectedArticle] = React.useState<NewsArticleItem | null>(null);
   const [commentDraft, setCommentDraft] = React.useState('');
 
+  const [isLoading, setIsLoading] = React.useState(true);
+
   const loadLiveNews = React.useCallback(async () => {
     const token = getStoredToken();
     const headers: Record<string, string> = token
       ? { Authorization: `Bearer ${token}` }
       : {};
 
+    setIsLoading(true);
     try {
       const newsRes = await fetch(`${API_BASE_URL}/news?page=1&limit=20`, {
         headers,
@@ -183,6 +187,8 @@ export function NewsRemoteApp(): React.JSX.Element {
       }
     } catch {
       // Keep initial preview items when running standalone or in unit tests
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -519,6 +525,7 @@ export function NewsRemoteApp(): React.JSX.Element {
 
   return (
     <section aria-label="News Federated Module" className="space-y-6">
+      {isLoading && <Loading label="Loading news..." />}
       {/* Header Banner (hidden when a full news page is open) */}
       {!selectedArticle && (
         <div className="relative rounded-2xl bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 pr-12 text-white shadow-md sm:px-6 sm:pr-14">

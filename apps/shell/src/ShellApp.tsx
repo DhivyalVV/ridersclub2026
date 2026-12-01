@@ -49,6 +49,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Loading,
   RemoteErrorBoundary,
   RemoteLoadingState,
   RIDERSCLUB_OPEN_CHAT_EVENT,
@@ -191,6 +192,9 @@ export function ShellApp({
   const [showWelcomeInfo, setShowWelcomeInfo] = React.useState(false);
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
   const [isNotificationsLoading, setIsNotificationsLoading] = React.useState(false);
+  const [isRestoringSession, setIsRestoringSession] = React.useState(
+    () => Boolean(accessToken && !accessToken.startsWith('local-session-') && !authenticatedUser),
+  );
 
   const activeSelfId = authenticatedUser?.id ?? FALLBACK_GUEST_USER.id;
   const activeSelfDisplayName =
@@ -251,6 +255,7 @@ export function ShellApp({
     }
 
     let isMounted = true;
+    setIsRestoringSession(true);
     fetch(`${apiBaseUrl}/auth/me`, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -293,6 +298,11 @@ export function ShellApp({
             // ignore
           }
         }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsRestoringSession(false);
+        }
       });
 
     return () => {
@@ -309,6 +319,24 @@ export function ShellApp({
   React.useEffect(() => {
     chatViewModeRef.current = chatViewMode;
   }, [chatViewMode]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleChatPopState = () => {
+      const state = window.history.state as {
+        directChatOpen?: boolean;
+        directChatMode?: 'list' | 'conversation';
+      } | null;
+      if (!state?.directChatOpen) {
+        setIsChatDrawerOpen(false);
+        setChatViewMode('list');
+      } else if (state.directChatMode === 'list') {
+        setChatViewMode('list');
+      }
+    };
+    window.addEventListener('popstate', handleChatPopState);
+    return () => window.removeEventListener('popstate', handleChatPopState);
+  }, []);
 
   const activePairKeyRef = React.useRef(activePairKey);
   React.useEffect(() => {
@@ -563,6 +591,21 @@ export function ShellApp({
       setActivePairKey(pairKey);
       setChatViewMode('conversation');
       setIsChatDrawerOpen(true);
+      if (
+        typeof window !== 'undefined' &&
+        window.history?.pushState &&
+        !(window.history.state as { directChatOpen?: boolean } | null)?.directChatOpen
+      ) {
+        window.history.pushState(
+          {
+            ...((window.history.state as Record<string, unknown> | null) ?? {}),
+            directChatOpen: true,
+            directChatMode: 'conversation',
+          },
+          '',
+          window.location.href,
+        );
+      }
 
       if (accessToken) {
         fetch(`${apiBaseUrl}/conversations/open`, {
@@ -897,6 +940,7 @@ export function ShellApp({
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
+      {isRestoringSession && <Loading label="Restoring session..." />}
       {/* WCAG 2.1 AA Skip-to-Content Link */}
       <a
         href="#main-content"
@@ -937,6 +981,21 @@ export function ShellApp({
                   onClick={() => {
                     setChatViewMode('list');
                     setIsChatDrawerOpen(true);
+                    if (
+                      typeof window !== 'undefined' &&
+                      window.history?.pushState &&
+                      !(window.history.state as { directChatOpen?: boolean } | null)?.directChatOpen
+                    ) {
+                      window.history.pushState(
+                        {
+                          ...((window.history.state as Record<string, unknown> | null) ?? {}),
+                          directChatOpen: true,
+                          directChatMode: 'list',
+                        },
+                        '',
+                        window.location.href,
+                      );
+                    }
                   }}
                   aria-label="Open 1:1 Direct Messages Drawer"
                   className="relative"
@@ -1342,11 +1401,15 @@ export function ShellApp({
         <div
           role="dialog"
           aria-label="Secondary Navigation Menu"
+          onClick={() => setIsMobileMoreOpen(false)}
           className="fixed inset-0 z-40 flex flex-col justify-end bg-slate-900/40 backdrop-blur-xs md:hidden"
         >
-          <div className="rounded-t-2xl bg-white p-5 shadow-xl">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-t-2xl bg-white p-5 shadow-xl"
+          >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <span className="text-sm font-bold text-slate-900">More RidersClub Modules</span>
+              <span className="text-sm font-bold text-slate-900">More in RidersClub</span>
               <Button variant="ghost" size="icon" onClick={() => setIsMobileMoreOpen(false)}>
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -1393,7 +1456,16 @@ export function ShellApp({
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setChatViewMode('list')}
+                    onClick={() => {
+                      setChatViewMode('list');
+                      if (
+                        typeof window !== 'undefined' &&
+                        (window.history.state as { directChatFromList?: boolean } | null)
+                          ?.directChatFromList
+                      ) {
+                        window.history.back();
+                      }
+                    }}
                     aria-label="Back to all chats"
                     className="h-8 w-7 shrink-0 px-0 text-white hover:bg-primary-800 hover:text-white sm:h-9 sm:w-9"
                   >
@@ -1435,7 +1507,20 @@ export function ShellApp({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setIsChatDrawerOpen(false)}
+                onClick={() => {
+                  setIsChatDrawerOpen(false);
+                  if (typeof window !== 'undefined') {
+                    const state = window.history.state as {
+                      directChatOpen?: boolean;
+                      directChatFromList?: boolean;
+                    } | null;
+                    if (state?.directChatFromList) {
+                      window.history.go(-2);
+                    } else if (state?.directChatOpen) {
+                      window.history.back();
+                    }
+                  }
+                }}
                 aria-label="Close Direct Messages Drawer"
                 className="shrink-0 text-white hover:bg-primary-800 hover:text-white"
               >
@@ -1466,6 +1551,24 @@ export function ShellApp({
                           onClick={() => {
                             setActivePairKey(thread.pairKey);
                             setChatViewMode('conversation');
+                            if (
+                              typeof window !== 'undefined' &&
+                              window.history?.pushState &&
+                              !(window.history.state as { directChatFromList?: boolean } | null)
+                                ?.directChatFromList
+                            ) {
+                              window.history.pushState(
+                                {
+                                  ...((window.history.state as Record<string, unknown> | null) ??
+                                    {}),
+                                  directChatOpen: true,
+                                  directChatMode: 'conversation',
+                                  directChatFromList: true,
+                                },
+                                '',
+                                window.location.href,
+                              );
+                            }
                             setConversations((prev) =>
                               prev.map((c) =>
                                 c.pairKey === thread.pairKey ? { ...c, unreadCount: 0 } : c,
