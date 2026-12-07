@@ -91,6 +91,14 @@ const ROUTE_SEO_RULES: Array<{
     },
   },
   {
+    matches: (p) => p.startsWith('/splits'),
+    meta: {
+      title: 'Splits — Group Ride Expense Sharing — RidersClub',
+      description: 'Create split groups, invite riders by link, and track shared trip expenses.',
+      robots: 'noindex, nofollow',
+    },
+  },
+  {
     matches: (p) => p.startsWith('/profile'),
     meta: {
       title: 'Rider Profile — RidersClub',

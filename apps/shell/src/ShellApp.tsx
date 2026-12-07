@@ -19,6 +19,7 @@ import {
   Info,
   Menu,
   MessageSquare,
+  Receipt,
   Send,
   Shield,
   ShieldAlert,
@@ -70,6 +71,7 @@ const FederatedMechanicsRemote = React.lazy(() => import('mechanics/App'));
 const FederatedGarageRemote = React.lazy(() => import('garage/App'));
 const FederatedMarketplaceRemote = React.lazy(() => import('marketplace/App'));
 const FederatedNewsRemote = React.lazy(() => import('news/App'));
+const FederatedSplitsRemote = React.lazy(() => import('splits/App'));
 
 const ACCESS_TOKEN_STORAGE_KEY = 'ridersclub:access_token';
 const IS_TEST_MODE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE) === 'test';
@@ -137,6 +139,7 @@ export interface RemoteComponentOverrides {
   Mechanics?: React.ComponentType;
   Garage?: React.ComponentType;
   Marketplace?: React.ComponentType;
+  Splits?: React.ComponentType;
 }
 
 export interface ShellAppProps {
@@ -916,6 +919,7 @@ export function ShellApp({
   const MechanicsComponent = remoteOverrides?.Mechanics ?? FederatedMechanicsRemote;
   const GarageComponent = remoteOverrides?.Garage ?? FederatedGarageRemote;
   const MarketplaceComponent = remoteOverrides?.Marketplace ?? FederatedMarketplaceRemote;
+  const SplitsComponent = remoteOverrides?.Splits ?? FederatedSplitsRemote;
 
   function renderFederatedModule(
     remoteName: string,
@@ -1074,6 +1078,7 @@ export function ShellApp({
                 { to: '/communities', label: 'Communities', icon: Compass },
                 { to: '/news', label: 'News', icon: BookOpen },
                 { to: '/rides', label: 'Group Rides', icon: Car },
+                { to: '/splits', label: 'Splits', icon: Receipt },
                 { to: '/help', label: 'Roadside Help', icon: AlertTriangle, highlight: true },
                 { to: '/garage', label: 'My Garage', icon: Shield },
               ].map((item) => {
@@ -1273,6 +1278,14 @@ export function ShellApp({
                 )}
               />
               <Route
+                path="/splits/*"
+                element={renderFederatedModule(
+                  'Splits',
+                  'http://localhost:5008/remoteEntry.js',
+                  <SplitsComponent />,
+                )}
+              />
+              <Route
                 path="/profile/*"
                 element={
                   <AuthAndProfileView
@@ -1417,6 +1430,7 @@ export function ShellApp({
             <div className="mt-3 grid grid-cols-2 gap-2.5">
               {[
                 { to: '/news', label: 'News', icon: BookOpen },
+                { to: '/splits', label: 'Splits', icon: Receipt },
                 { to: '/marketplace', label: 'Marketplace', icon: ShoppingBag },
                 { to: '/mechanics', label: 'Mechanics', icon: Wrench },
                 ...(isAdminOrModerator

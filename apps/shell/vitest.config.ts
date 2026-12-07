@@ -16,6 +16,7 @@ export default defineConfig({
       'garage/App': path.resolve(__dirname, '../garage/src/GarageRemoteApp.tsx'),
       'marketplace/App': path.resolve(__dirname, '../marketplace/src/MarketplaceRemoteApp.tsx'),
       'news/App': path.resolve(__dirname, '../news/src/NewsRemoteApp.tsx'),
+      'splits/App': path.resolve(__dirname, '../splits/src/SplitsRemoteApp.tsx'),
     },
   },
   test: {

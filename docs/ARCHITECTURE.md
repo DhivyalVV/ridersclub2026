@@ -16,6 +16,7 @@ RidersClub is an enterprise mobile-first community, safety, service, and commerc
 | `@ridersclub/mechanics` | `apps/mechanics` | `:5004` | Federated Remote — Mechanics Directory, Phone Privacy & Admin Verification |
 | `@ridersclub/garage` | `apps/garage` | `:5005` | Federated Remote — Private Owner-Only Vehicle Garage & Odometer Service Logbook |
 | `@ridersclub/marketplace` | `apps/marketplace` | `:5006` | Federated Remote — Secondhand Cars & Bikes Marketplace + Media Validation |
+| `@ridersclub/splits` | `apps/splits` | `:5008` | Federated Remote — Group Ride & Trip Expense Splits, Invite Links & Settlements |
 | `@ridersclub/ui` | `packages/ui` | Shared | Deep Cobalt & Electric Blue Design System, Error Boundaries & Cross-MFE Event Helpers |
 | `@ridersclub/types` | `packages/types` | Shared | Canonical TypeScript DTOs, Enums & Deterministic Conversation Pair Key Builder |
 | `@ridersclub/config` | `packages/config` | Shared | Shared TypeScript, ESLint & Tailwind Presets |
@@ -24,7 +25,7 @@ RidersClub is an enterprise mobile-first community, safety, service, and commerc
 
 ## 2. Architecture Decision Records (ADRs)
 
-- **ADR-001 (Modular Monolith First)**: Build `@ridersclub/api` as a cleanly partitioned NestJS modular monolith (`AuthModule`, `ProfilesModule`, `NewsModule`, `CommunitiesModule`, `MessagingModule`, `RidesModule`, `HelpModule`, `MechanicsModule`, `GarageModule`, `MarketplaceModule`, `AdminModule`, `HealthModule`) backed by Prisma and PostgreSQL 16 so domain transactions remain ACID-compliant while preserving clean module boundaries for future extraction.
+- **ADR-001 (Modular Monolith First)**: Build `@ridersclub/api` as a cleanly partitioned NestJS modular monolith (`AuthModule`, `ProfilesModule`, `NewsModule`, `CommunitiesModule`, `MessagingModule`, `RidesModule`, `HelpModule`, `MechanicsModule`, `GarageModule`, `MarketplaceModule`, `SplitsModule`, `AdminModule`, `HealthModule`) backed by Prisma and PostgreSQL 16 so domain transactions remain ACID-compliant while preserving clean module boundaries for future extraction.
 - **ADR-002 (Co-located News & Communities)**: Co-locate Rider News and Communities in `apps/community` (`:5001`) so rich post authoring, reaction counters, and moderation primitives are shared without duplicate bundle overhead.
 - **ADR-003 (Canonical 1:1 Direct Messaging & Cross-MFE Event Bus)**: Host the global slide-over 1:1 Direct Chat Drawer in `apps/shell` (`:5000`). Any federated remote triggers a conversation via `openDirectChatWithUser(targetUser, contextLabel)` in `@ridersclub/ui`. Conversations enforce a canonical sorted `participantPairKey` (`min(userA, userB):max(userA, userB)`) unique constraint in PostgreSQL so duplicate threads can never be created between the same two riders.
 - **ADR-004 (Unified Design System CSS Injection)**: Keep `@ridersclub/ui/styles.css` imported once at the host entry (`apps/shell/src/main.tsx`) and configure `apps/shell/tailwind.config.mjs` to scan all sibling federated remote `src/**/*.{ts,tsx}` files. This prevents duplicate `<style>` tags from overriding responsive layout utilities such as `.md:flex`.
@@ -43,6 +44,7 @@ RidersClub is an enterprise mobile-first community, safety, service, and commerc
 | `@ridersclub/mechanics` | `apps/mechanics` | `:5004` | Federated Remote — Mechanics Directory, Phone Privacy & Admin Verification |
 | `@ridersclub/garage` | `apps/garage` | `:5005` | Federated Remote — Private Owner-Only Vehicle Garage & Odometer Service Logbook |
 | `@ridersclub/marketplace` | `apps/marketplace` | `:5006` | Federated Remote — Secondhand Cars & Bikes Marketplace + Media Validation |
+| `@ridersclub/splits` | `apps/splits` | `:5008` | Federated Remote — Group Ride & Trip Expense Splits, Invite Links & Settlements |
 | `@ridersclub/ui` | `packages/ui` | Shared | Deep Cobalt & Electric Blue Design System, Error Boundaries & Cross-MFE Event Helpers |
 | `@ridersclub/types` | `packages/types` | Shared | Canonical TypeScript DTOs, Enums & Deterministic Conversation Pair Key Builder |
 | `@ridersclub/config` | `packages/config` | Shared | Shared TypeScript, ESLint & Tailwind Presets |
@@ -51,7 +53,7 @@ RidersClub is an enterprise mobile-first community, safety, service, and commerc
 
 ## 2. Architecture Decision Records (ADRs)
 
-- **ADR-001 (Modular Monolith First)**: Build `@ridersclub/api` as a cleanly partitioned NestJS modular monolith (`AuthModule`, `ProfilesModule`, `NewsModule`, `CommunitiesModule`, `MessagingModule`, `RidesModule`, `HelpModule`, `MechanicsModule`, `GarageModule`, `MarketplaceModule`, `AdminModule`, `HealthModule`) backed by Prisma and PostgreSQL 16 so domain transactions remain ACID-compliant while preserving clean module boundaries for future extraction.
+- **ADR-001 (Modular Monolith First)**: Build `@ridersclub/api` as a cleanly partitioned NestJS modular monolith (`AuthModule`, `ProfilesModule`, `NewsModule`, `CommunitiesModule`, `MessagingModule`, `RidesModule`, `HelpModule`, `MechanicsModule`, `GarageModule`, `MarketplaceModule`, `SplitsModule`, `AdminModule`, `HealthModule`) backed by Prisma and PostgreSQL 16 so domain transactions remain ACID-compliant while preserving clean module boundaries for future extraction.
 - **ADR-002 (Co-located News & Communities)**: Co-locate Rider News and Communities in `apps/community` (`:5001`) so rich post authoring, reaction counters, and moderation primitives are shared without duplicate bundle overhead.
 - **ADR-003 (Canonical 1:1 Direct Messaging & Cross-MFE Event Bus)**: Host the global slide-over 1:1 Direct Chat Drawer in `apps/shell` (`:5000`). Any federated remote triggers a conversation via `openDirectChatWithUser(targetUser, contextLabel)` in `@ridersclub/ui`. Conversations enforce a canonical sorted `participantPairKey` (`min(userA, userB):max(userA, userB)`) unique constraint in PostgreSQL so duplicate threads can never be created between the same two riders.
 - **ADR-004 (Unified Design System CSS Injection)**: Keep `@ridersclub/ui/styles.css` imported once at the host entry (`apps/shell/src/main.tsx`) and configure `apps/shell/tailwind.config.mjs` to scan all sibling federated remote `src/**/*.{ts,tsx}` files. This prevents duplicate `<style>` tags from overriding responsive layout utilities such as `.md:flex`.
