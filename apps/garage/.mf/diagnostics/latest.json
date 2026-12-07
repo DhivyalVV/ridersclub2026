@@ -1,10 +1,10 @@
 {
   "latestErrorEvent": {
     "code": "TYPE-001",
-    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"C:\\\\Users\\\\dhivy\\\\AppData\\\\Roaming\\\\fnm\\\\aliases\\\\default\\\\node.exe D:\\\\Projects\\\\Worldonwheels\\\\2026\\\\ridersclub\\\\node_modules\\\\.pnpm\\\\typescript@5.9.3\\\\node_modules\\\\typescript\\\\bin\\\\tsc --project D:\\\\Projects\\\\Worldonwheels\\\\2026\\\\ridersclub\\\\apps\\\\garage\\\\node_modules\\\\.federation\\\\tsconfig.5cc1acb078ee947075795441ca93b652.json\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
+    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"C:\\\\Users\\\\dhivy\\\\AppData\\\\Roaming\\\\fnm\\\\aliases\\\\default\\\\node.exe D:\\\\Projects\\\\Worldonwheels\\\\2026\\\\ridersclub\\\\node_modules\\\\.pnpm\\\\typescript@5.9.3\\\\node_modules\\\\typescript\\\\bin\\\\tsc --project D:\\\\Projects\\\\Worldonwheels\\\\2026\\\\ridersclub\\\\apps\\\\garage\\\\node_modules\\\\.federation\\\\tsconfig.5fd97a4f6c759339144c869e65ffd95f.json\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
     "args": {
-      "cmd": "C:\\Users\\dhivy\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe D:\\Projects\\Worldonwheels\\2026\\ridersclub\\node_modules\\.pnpm\\typescript@5.9.3\\node_modules\\typescript\\bin\\tsc --project D:\\Projects\\Worldonwheels\\2026\\ridersclub\\apps\\garage\\node_modules\\.federation\\tsconfig.5cc1acb078ee947075795441ca93b652.json"
+      "cmd": "C:\\Users\\dhivy\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe D:\\Projects\\Worldonwheels\\2026\\ridersclub\\node_modules\\.pnpm\\typescript@5.9.3\\node_modules\\typescript\\bin\\tsc --project D:\\Projects\\Worldonwheels\\2026\\ridersclub\\apps\\garage\\node_modules\\.federation\\tsconfig.5fd97a4f6c759339144c869e65ffd95f.json"
     },
-    "timestamp": 1796124743245
+    "timestamp": 1796203830699
   }
 }

@@ -138,6 +138,12 @@ model User {
   reportsResolved          ContentReport[]           @relation("ReportResolver")
   moderationAuditLogs      ModerationAuditLog[]      @relation("AuditActor")
   notifications            Notification[]
+  splitGroupsCreated       SplitGroup[]              @relation("SplitGroupCreator")
+  splitGroupMemberships    SplitGroupMember[]
+  splitExpensesPaid        SplitExpense[]            @relation("SplitExpensePayer")
+  splitExpenseShares       SplitExpenseShare[]
+  splitSettlementsSent     SplitSettlement[]         @relation("SplitSettlementFrom")
+  splitSettlementsReceived SplitSettlement[]         @relation("SplitSettlementTo")
 
   @@index([role])
   @@index([accountStatus])
@@ -601,4 +607,114 @@ model Notification {
   @@index([userId, createdAt])
   @@index([userId, isRead])
   @@map("notifications")
+}
+
+enum SplitType {
+  EQUAL
+  EXACT
+  PERCENTAGE
+}
+
+enum SplitGroupRole {
+  CREATOR
+  MEMBER
+}
+
+enum SplitExpenseCategory {
+  FUEL
+  FOOD
+  LODGING
+  TOLLS
+  REPAIRS
+  OTHER
+}
+
+model SplitGroup {
+  id          String             @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  currency    String             @default("INR")
+  inviteCode  String             @unique
+  createdById String             @db.Uuid
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  createdBy   User               @relation("SplitGroupCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  members     SplitGroupMember[]
+  expenses    SplitExpense[]
+  settlements SplitSettlement[]
+
+  @@index([createdById])
+  @@map("split_groups")
+}
+
+model SplitGroupMember {
+  id       String         @id @default(uuid()) @db.Uuid
+  groupId  String         @db.Uuid
+  userId   String         @db.Uuid
+  role     SplitGroupRole @default(MEMBER)
+  joinedAt DateTime       @default(now())
+
+  group    SplitGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("split_group_members")
+}
+
+model SplitExpense {
+  id           String               @id @default(uuid()) @db.Uuid
+  groupId      String               @db.Uuid
+  paidByUserId String               @db.Uuid
+  description  String
+  amountCents  Int
+  currency     String               @default("INR")
+  category     SplitExpenseCategory @default(OTHER)
+  splitType    SplitType            @default(EQUAL)
+  expenseDate  DateTime             @default(now())
+  notes        String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  group        SplitGroup           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  paidBy       User                 @relation("SplitExpensePayer", fields: [paidByUserId], references: [id], onDelete: Cascade)
+  shares       SplitExpenseShare[]
+
+  @@index([groupId, expenseDate])
+  @@index([paidByUserId])
+  @@map("split_expenses")
+}
+
+model SplitExpenseShare {
+  id          String       @id @default(uuid()) @db.Uuid
+  expenseId   String       @db.Uuid
+  userId      String       @db.Uuid
+  amountCents Int
+  percentage  Float?
+
+  expense     SplitExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+  @@index([userId])
+  @@map("split_expense_shares")
+}
+
+model SplitSettlement {
+  id         String     @id @default(uuid()) @db.Uuid
+  groupId    String     @db.Uuid
+  fromUserId String     @db.Uuid
+  toUserId   String     @db.Uuid
+  amountCents Int
+  currency   String     @default("INR")
+  note       String?
+  settledAt  DateTime   @default(now())
+
+  group      SplitGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser   User       @relation("SplitSettlementFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User       @relation("SplitSettlementTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, settledAt])
+  @@map("split_settlements")
 }

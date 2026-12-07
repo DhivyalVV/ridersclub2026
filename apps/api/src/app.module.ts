@@ -15,6 +15,7 @@ import { MarketplaceModule } from './marketplace/marketplace.module';
 import { AdminModule } from './admin/admin.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SeoModule } from './seo/seo.module';
+import { SplitsModule } from './splits/splits.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { SeoModule } from './seo/seo.module';
     MarketplaceModule,
     AdminModule,
     NotificationsModule,
+    SplitsModule,
     HealthModule,
     SeoModule,
   ],

@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
     garage: env.VITE_GARAGE_REMOTE_URL || 'http://localhost:5005/remoteEntry.js',
     marketplace: env.VITE_MARKETPLACE_REMOTE_URL || 'http://localhost:5006/remoteEntry.js',
     news: env.VITE_NEWS_REMOTE_URL || 'http://localhost:5007/remoteEntry.js',
+    splits: env.VITE_SPLITS_REMOTE_URL || 'http://localhost:5008/remoteEntry.js',
   };
 
   return {
@@ -97,6 +98,13 @@ export default defineConfig(({ mode }) => {
             name: 'news',
             entry: remotesConfig.news,
             entryGlobalName: 'news',
+            shareScope: 'default',
+          },
+          splits: {
+            type: 'module',
+            name: 'splits',
+            entry: remotesConfig.splits,
+            entryGlobalName: 'splits',
             shareScope: 'default',
           },
         },

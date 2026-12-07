@@ -52,3 +52,10 @@ declare module 'news/App' {
   export const NewsRemoteApp: React.ComponentType;
   export default NewsRemoteApp;
 }
+
+declare module 'splits/App' {
+  import type * as React from 'react';
+
+  export const SplitsRemoteApp: React.ComponentType;
+  export default SplitsRemoteApp;
+}

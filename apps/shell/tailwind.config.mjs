@@ -12,6 +12,7 @@ export default {
     '../mechanics/src/**/*.{ts,tsx}',
     '../garage/src/**/*.{ts,tsx}',
     '../marketplace/src/**/*.{ts,tsx}',
+    '../splits/src/**/*.{ts,tsx}',
     '../../packages/ui/src/**/*.{ts,tsx}',
   ],
 };

@@ -663,3 +663,150 @@ export function buildConversationPairKey(userAId: string, userBId: string): stri
 
   return [trimmedA, trimmedB].sort().join(':');
 }
+
+export enum SplitType {
+  EQUAL = 'EQUAL',
+  EXACT = 'EXACT',
+  PERCENTAGE = 'PERCENTAGE',
+}
+
+export enum SplitGroupRole {
+  CREATOR = 'CREATOR',
+  MEMBER = 'MEMBER',
+}
+
+export enum SplitExpenseCategory {
+  FUEL = 'FUEL',
+  FOOD = 'FOOD',
+  LODGING = 'LODGING',
+  TOLLS = 'TOLLS',
+  REPAIRS = 'REPAIRS',
+  OTHER = 'OTHER',
+}
+
+export interface SplitGroupMemberItem {
+  id: string;
+  groupId: string;
+  userId: string;
+  role: SplitGroupRole;
+  joinedAt: string;
+  user: PublicUserSummary;
+}
+
+export interface SplitExpenseShareItem {
+  id: string;
+  expenseId: string;
+  userId: string;
+  amountCents: number;
+  percentage: number | null;
+  user: PublicUserSummary;
+}
+
+export interface SplitExpenseItem {
+  id: string;
+  groupId: string;
+  paidByUserId: string;
+  paidBy: PublicUserSummary;
+  description: string;
+  amountCents: number;
+  currency: string;
+  category: SplitExpenseCategory;
+  splitType: SplitType;
+  expenseDate: string;
+  notes: string | null;
+  createdAt: string;
+  shares: SplitExpenseShareItem[];
+}
+
+export interface SplitSettlementItem {
+  id: string;
+  groupId: string;
+  fromUserId: string;
+  fromUser: PublicUserSummary;
+  toUserId: string;
+  toUser: PublicUserSummary;
+  amountCents: number;
+  currency: string;
+  note: string | null;
+  settledAt: string;
+}
+
+export interface SplitBalanceItem {
+  userId: string;
+  user: PublicUserSummary;
+  netBalanceCents: number;
+}
+
+export interface SimplifiedDebtItem {
+  fromUserId: string;
+  fromUser: PublicUserSummary;
+  toUserId: string;
+  toUser: PublicUserSummary;
+  amountCents: number;
+  currency: string;
+}
+
+export interface SplitGroupSummaryItem {
+  id: string;
+  name: string;
+  description: string | null;
+  currency: string;
+  inviteCode: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  memberCount: number;
+  expenseCount: number;
+  totalSpentCents: number;
+  myNetBalanceCents: number;
+}
+
+export interface SplitGroupDetailItem extends SplitGroupSummaryItem {
+  members: SplitGroupMemberItem[];
+  expenses: SplitExpenseItem[];
+  settlements: SplitSettlementItem[];
+  balances: SplitBalanceItem[];
+  simplifiedDebts: SimplifiedDebtItem[];
+}
+
+export interface SplitInvitePreviewItem {
+  groupId: string;
+  name: string;
+  description: string | null;
+  currency: string;
+  memberCount: number;
+  alreadyMember: boolean;
+  createdBy: PublicUserSummary;
+}
+
+export interface CreateSplitGroupPayload {
+  name: string;
+  description?: string;
+  currency?: string;
+}
+
+export interface CreateSplitExpenseShareInput {
+  userId: string;
+  amountCents?: number;
+  percentage?: number;
+}
+
+export interface CreateSplitExpensePayload {
+  description: string;
+  amountCents: number;
+  paidByUserId?: string;
+  category?: SplitExpenseCategory;
+  splitType: SplitType;
+  expenseDate?: string;
+  notes?: string;
+  participantUserIds?: string[];
+  shares?: CreateSplitExpenseShareInput[];
+}
+
+export interface CreateSplitSettlementPayload {
+  fromUserId: string;
+  toUserId: string;
+  amountCents: number;
+  note?: string;
+}
+
