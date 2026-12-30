@@ -13,6 +13,7 @@
     "test": "jest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:seed:vehicles": "ts-node prisma/seed-vehicle-communities.ts",
     "prisma:studio": "prisma studio"
   },
   "dependencies": {

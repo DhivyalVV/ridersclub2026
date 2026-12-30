@@ -524,5 +524,68 @@ describe('CommunitiesService', () => {
       expect(adminRemovingOwner.mockPrisma.communityMember.delete).not.toHaveBeenCalled();
     });
   });
+
+  it('prevents creating public communities with names similar to an existing make and model while allowing distinct models', async () => {
+    const mockPrisma = {
+      community: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'comm-vstrom-250', name: 'Suzuki - Vstrom 250' },
+        ]),
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockImplementation(({ data }: { data: { name: string; slug: string; description: string; visibility: CommunityVisibility } }) =>
+          Promise.resolve({
+            id: 'comm-created',
+            slug: data.slug,
+            name: data.name,
+            description: data.description,
+            visibility: data.visibility,
+            createdAt: new Date(),
+            founder: {
+              id: 'user-1',
+              role: UserRole.USER,
+              phoneNumber: null,
+              allowDirectMessages: 'EVERYONE',
+              profile: null,
+            },
+            members: [
+              {
+                userId: 'user-1',
+                role: CommunityMemberRole.FOUNDER,
+                status: CommunityMembershipStatus.APPROVED,
+              },
+            ],
+            messages: [],
+          }),
+        ),
+      },
+    };
+
+    const service = new CommunitiesService(
+      mockPrisma as never,
+      mockProfilesService as never,
+    );
+
+    for (const similarName of [
+      'Suzuki V-Strom 250',
+      'Suzuki Vstrom 250 Owners Club',
+      'Vstrom 250 Suzuki',
+    ]) {
+      await expect(
+        service.createCommunity('user-1', {
+          name: similarName,
+          description: 'Attempted similar group',
+          visibility: CommunityVisibility.PUBLIC,
+        }),
+      ).rejects.toThrow(/A similar public community \("Suzuki - Vstrom 250"\) already exists/i);
+    }
+
+    const distinctModel = await service.createCommunity('user-1', {
+      name: 'Suzuki - Vstrom 650',
+      description: 'Distinct 650cc model group',
+      visibility: CommunityVisibility.PUBLIC,
+    });
+    expect(distinctModel.name).toBe('Suzuki - Vstrom 650');
+  });
 });
 

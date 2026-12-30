@@ -195,6 +195,21 @@ export class CommunitiesService {
           'Community already present, cannot create duplicate.',
         );
       }
+
+      if (typeof this.prisma.community.findMany === 'function') {
+        const publicCommunities = await this.prisma.community.findMany({
+          where: { visibility: CommunityVisibility.PUBLIC },
+          select: { id: true, name: true },
+        });
+        const similarPublic = publicCommunities.find((c) =>
+          this.arePublicCommunityNamesSimilar(c.name, trimmedName),
+        );
+        if (similarPublic) {
+          throw new BadRequestException(
+            `A similar public community ("${similarPublic.name}") already exists. Please join the existing group instead.`,
+          );
+        }
+      }
     } else {
       const existingPrivateForFounder = await this.prisma.community.findFirst({
         where: {
@@ -775,6 +790,80 @@ export class CommunitiesService {
         : null,
       createdAt: community.createdAt.toISOString(),
     };
+  }
+
+  private arePublicCommunityNamesSimilar(
+    existingName: string,
+    candidateName: string,
+  ): boolean {
+    const FILLER_WORDS = new Set([
+      'riders',
+      'rider',
+      'owners',
+      'owner',
+      'club',
+      'clubs',
+      'group',
+      'groups',
+      'community',
+      'official',
+      'india',
+      'fans',
+      'fan',
+      'enthusiasts',
+      'forum',
+      'and',
+      'the',
+    ]);
+
+    const extractTokens = (value: string): string[] =>
+      value
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((token) => token.length > 0 && !FILLER_WORDS.has(token));
+
+    const existingTokens = extractTokens(existingName);
+    const candidateTokens = extractTokens(candidateName);
+
+    if (existingTokens.length === 0 || candidateTokens.length === 0) {
+      return false;
+    }
+
+    // 1. Compact alphanumeric comparison (e.g. "Suzuki - Vstrom 250" === "Suzuki V-Strom250" === "Suzuki Vstrom 250 Owners")
+    const existingCompact = existingTokens.join('');
+    const candidateCompact = candidateTokens.join('');
+    if (existingCompact === candidateCompact) {
+      return true;
+    }
+
+    // 2. Order-insensitive token set match (e.g. "Vstrom 250 Suzuki" === "Suzuki - Vstrom 250")
+    const existingSet = new Set(existingTokens);
+    const candidateSet = new Set(candidateTokens);
+    if (
+      existingSet.size === candidateSet.size &&
+      Array.from(existingSet).every((t) => candidateSet.has(t))
+    ) {
+      return true;
+    }
+
+    // 3. Same make + model core tokens contained in candidate (e.g. "Suzuki Vstrom 250 Bangalore" vs "Suzuki - Vstrom 250")
+    // Guard against matching different numeric displacements/variants (e.g. 250 vs 650).
+    if (existingTokens.length >= 2) {
+      const existingNumbers = existingTokens.filter((t) => /^\d+$/.test(t));
+      const candidateNumbers = candidateTokens.filter((t) => /^\d+$/.test(t));
+      const hasConflictingNumber =
+        existingNumbers.length > 0 &&
+        candidateNumbers.some((n) => !existingNumbers.includes(n));
+
+      if (
+        !hasConflictingNumber &&
+        existingTokens.every((t) => candidateSet.has(t))
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private async ensureInitialCommunitiesSeeded(): Promise<void> {
